@@ -1,0 +1,29 @@
+# Archivos de compilación de Maven
+/target/
+
+# Directorio de IntelliJ IDEA
+/.idea/
+/*.iml
+
+# Archivos de configuración específicos del sistema
+/.idea/**/workspace.xml
+/.idea/**/tasks.xml
+/.idea/**/usage.statistics.xml
+/.idea/**/dictionaries
+/.idea/**/shelf
+
+# Archivos de configuración del sistema operativo
+.DS_Store
+Thumbs.db
+
+# Archivos de log
+/log/
+*.log
+
+# Archivos de compilación
+*.class
+
+# Archivos temporales
+*.swp
+*.bak
+*.tmp
