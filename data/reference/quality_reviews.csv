@@ -1,0 +1,12 @@
+ticker,date,check,status,note
+ACS,2020-10-02,big_jump,real_event,Salto real: volumen 5 veces el habitual
+GRF,2024-01-09,big_jump,real_event,Caída real: volumen 39M frente a 2-3M habituales
+GRF,2024-02-29,big_jump,real_event,Caída real: volumen 17M frente a 3M habituales
+IAG,2020-03-16,big_jump,real_event,Caída real de marzo de 2020 (covid)
+IAG,2020-11-09,big_jump,real_event,Repunte real: volumen 102M frente a 18M habituales
+IAG,2020-07-02,adjustment_artifact,data_defect,"El cierre sin ajustar sube un 5 % y el ajustado un 25 %: el factor de ajuste de IB cambia ese dia. Desconfiar del cierre ajustado de IAG anterior a esta fecha"
+SLR,2018-04-04,big_jump,real_event,Parece real (volumen 4 veces el habitual y cierre sin ajustes); causa sin confirmar
+NTGY,2021-09-14,missing_session,data_defect,IB no devuelve esa sesion; Yahoo si (cierre 21.84 volumen 1468663). Se rellena en prices_best
+ROVI,2018-09-05,missing_session,ignored,Dia sin negociacion: Yahoo repite el cierre anterior con volumen 0
+ROVI,2017-08-22,zero_volume,ignored,Dia de muy poca negociacion; cierre sin cambios
+ROVI,2018-04-24,zero_volume,ignored,Dia de muy poca negociacion; cierre sin cambios

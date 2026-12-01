@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ibex-data"
+version = "0.1.0"
+description = "Recolector y almacén de datos de mercado: Ibex 35, cruces del euro y macro"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+ib = ["ib_async"]
+calendar = ["pandas_market_calendars"]
+dev = ["pytest"]
+
+[project.scripts]
+ibex-data = "ibex_data.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

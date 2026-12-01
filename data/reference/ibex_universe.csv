@@ -1,0 +1,36 @@
+ticker,ib_symbol,name,isin,exchange,currency
+ANA,ANA,Acciona,,BME,EUR
+ANE,ANE,Acciona Energía,,BME,EUR
+ACX,ACX,Acerinox,,BME,EUR
+ACS,ACS,ACS,,BME,EUR
+AENA,AENA,Aena,,BME,EUR
+AMS,AMS,Amadeus,,BME,EUR
+MTS,MT@AEB,ArcelorMittal,,BME,EUR
+SAB,SAB1,Banco Sabadell,,BME,EUR
+SAN,SAN,Banco Santander,,BME,EUR
+BKT,BKT,Bankinter,,BME,EUR
+BBVA,BBVA,BBVA,,BME,EUR
+CABK,CABK,CaixaBank,,BME,EUR
+CLNX,CLNX,Cellnex,,BME,EUR
+COL,COL,Colonial,,BME,EUR
+ENG,ENG,Enagás,,BME,EUR
+ELE,ELE,Endesa,,BME,EUR
+FER,FER,Ferrovial,,BME,EUR
+FDR,FDR,Fluidra,,BME,EUR
+GRF,GRF,Grifols,,BME,EUR
+IAG,IAG,IAG,,BME,EUR
+IBE,IBE,Iberdrola,,BME,EUR
+ITX,ITX,Inditex,,BME,EUR
+IDR,IDR,Indra,,BME,EUR
+LOG,LOG,Logista,,BME,EUR
+MAP,MAP,Mapfre,,BME,EUR
+MRL,MRL,Merlin Properties,,BME,EUR
+NTGY,NTGY,Naturgy,,BME,EUR
+PUIG,PUIG1,Puig Brands,,BME,EUR
+RED,RED,Redeia,,BME,EUR
+REP,REP,Repsol,,BME,EUR
+ROVI,ROVI,Rovi,,BME,EUR
+SCYR,SCYR,Sacyr,,BME,EUR
+SLR,SLR,Solaria,,BME,EUR
+TEF,TEF,Telefónica,,BME,EUR
+UNI,UNI1,Unicaja,,BME,EUR

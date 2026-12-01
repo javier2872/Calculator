@@ -1,0 +1,88 @@
+from datetime import date, timedelta
+from types import SimpleNamespace
+
+from ibex_data.sources import IBKRSource, adjusted_duration
+
+TODAY = date(2026, 12, 1)
+
+
+def test_adjusted_duration():
+    assert adjusted_duration(TODAY - timedelta(days=30), TODAY) == "35 D"
+    assert adjusted_duration(TODAY - timedelta(days=int(365.25 * 10)), TODAY) == "11 Y"
+    assert adjusted_duration(TODAY - timedelta(days=360), TODAY) == "365 D"
+
+
+class FakeIB:
+    """Simula IB: ADJUSTED_LAST solo acepta fecha final vacía; 10+ años no responde."""
+
+    def __init__(self, fail_long=False):
+        self.calls = []
+        self.fail_long = fail_long
+
+    def reqHistoricalData(self, contract, endDateTime, durationStr, barSizeSetting,
+                          whatToShow, useRTH, formatDate):
+        self.calls.append((whatToShow, endDateTime, durationStr))
+        if whatToShow == "ADJUSTED_LAST":
+            assert endDateTime == "", "IB rechaza fecha final con ADJUSTED_LAST"
+            if self.fail_long and durationStr != "1 Y":
+                return []
+        d = date.today() - timedelta(days=1)
+        return [SimpleNamespace(date=d, open=10, high=11, low=9, close=10, volume=100)]
+
+
+def make_source(ib):
+    src = IBKRSource("h", 1, 1, "BM", pacing_seconds=0, chunk_years=1)
+    src.ib = ib
+    src._contract = lambda symbol: object()
+    return src
+
+
+def test_adjusted_requested_once_with_empty_end_date():
+    ib = FakeIB()
+    rows = make_source(ib).fetch_daily("SAN", date.today() - timedelta(days=30), date.today())
+    adj_calls = [c for c in ib.calls if c[0] == "ADJUSTED_LAST"]
+    assert len(adj_calls) == 1 and adj_calls[0][1] == ""
+    assert rows and rows[0]["adj_close"] == 10
+
+
+def test_adjusted_falls_back_to_one_year():
+    ib = FakeIB(fail_long=True)
+    rows = make_source(ib).fetch_daily("SAN", date.today() - timedelta(days=3650), date.today())
+    adj_durations = [c[2] for c in ib.calls if c[0] == "ADJUSTED_LAST"]
+    assert adj_durations[-1] == "1 Y" and len(adj_durations) == 2
+    assert rows
+
+
+def test_unknown_contract_gives_clear_error():
+    import pytest
+
+    class NoneIB(FakeIB):
+        def qualifyContracts(self, c):
+            return [None]  # lo que devuelve ib_async cuando IB no conoce el contrato
+
+    src = IBKRSource("h", 1, 1, "BM", pacing_seconds=0)
+    src.ib = NoneIB()
+    with pytest.raises(LookupError, match="find-symbol"):
+        src._contract("XXX")
+
+
+def test_symbol_with_exchange_override():
+    src = IBKRSource("h", 1, 1, "BM", pacing_seconds=0)
+    assert src._split_symbol("MT@AEB") == ("MT", "AEB")
+    assert src._split_symbol("SAN") == ("SAN", "BM")
+    assert src._split_symbol("MT@") == ("MT", "BM")
+
+
+def test_contract_uses_exchange_override():
+    seen = []
+
+    class SpyIB(FakeIB):
+        def qualifyContracts(self, c):
+            seen.append((c.symbol, c.primaryExchange))
+            return [c]
+
+    src = IBKRSource("h", 1, 1, "BM", pacing_seconds=0)
+    src.ib = SpyIB()
+    src._contract("MT@AEB")
+    src._contract("SAN")
+    assert seen == [("MT", "AEB"), ("SAN", "BM")]
