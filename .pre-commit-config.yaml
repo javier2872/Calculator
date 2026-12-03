@@ -1,5 +1,5 @@
 # Los datos de referencia y los fixtures de tests se dejan tal cual vienen de su fuente.
-exclude: ^(data|tests/fixtures)/
+exclude: ^[^/]+/(data|tests/fixtures)/
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -19,9 +19,9 @@ repos:
       - id: ruff-format
   - repo: local
     hooks:
-      - id: mypy
-        name: mypy
-        entry: mypy
+      - id: mypy-ibex
+        name: mypy (ibex)
+        entry: mypy --config-file ibex/pyproject.toml ibex/src/ibex_data
         language: system
-        types: [python]
+        files: ^ibex/src/
         pass_filenames: false

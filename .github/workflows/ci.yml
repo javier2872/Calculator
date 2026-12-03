@@ -7,13 +7,17 @@ on:
 
 jobs:
   checks:
-    name: ${{ matrix.os }} · Python ${{ matrix.python }}
+    name: ${{ matrix.project }} · ${{ matrix.os }} · Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        project: [ibex]
         os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.12"]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

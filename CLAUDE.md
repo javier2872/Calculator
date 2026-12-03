@@ -1,128 +1,21 @@
-# Bitácora del proyecto ibex-research
+# Bitácora general del repositorio Calculator
 
-Registro de hallazgos, decisiones y próximos pasos, para saber por dónde seguir en cada sesión.
-Las entradas más recientes van arriba dentro de cada sección.
+Índice de proyectos y normas comunes. Cada proyecto tiene su propia bitácora con el detalle.
 
-## Estado actual (2026-12-03, versión 0.3.0)
+## Proyectos
 
-- Código en GitHub: https://github.com/javier2872/Calculator, rama `main`. Commit inicial `1bb8372` (2026-12-02)
-  y commit del 2026-12-03 con series macro, oro, estrategia B y esta bitácora (ver `git log`).
-  En GitHub el proyecto está en la RAÍZ del repo; en el PC de Javier vive en `C:\Projectos\Trading\ibex-research`
-  (esa carpeta NO es un repositorio git: los cambios se copian al clon y se suben desde ahí).
-- `data/*.db` no se sube (está en `.gitignore`); la base de datos vive solo en el PC de Javier.
-- Base de datos: 35 acciones, precios 2016-12 -> 2026-12, 4 cruces del euro y 10 series macro
-  (BCE, Fed, Brent, WTI, gas EE. UU. diario, gas Europa mensual, oro desde 2020 vía MetalCharts).
-- **Estructura (0.3.0):** paquetes `cli/` (data, quality, macro, strategies + `main.py` con la tabla de comandos),
-  `sources/` (ibkr, fred, metalcharts, yahoo, csv_files, common), `storage/` (`schema.sql`, db, prices, fx, macro,
-  issues; `storage.<función>` sigue funcionando gracias a `storage/__init__.py`) y `strategies/` (A: macd_rsi,
-  signals, evaluation; B: momentum). Mapa completo en `docs/arquitectura.md`.
-- **Estrategia B implementada** (`strategies/momentum.py`, comandos `run-strategy-b`, `strategy-b-report`, `strategy-b-now`).
-  Reproduce la investigación: 13,5 % anual, Sharpe 0,98, caída máx. −16,7 %, Covid −9,4 % (2018-2026).
-- La estrategia A sigue en el código, pero descartada como estrategia principal.
-- Libros de referencia extraídos en `C:\Projectos\libros\trading\extraido` (Kaufman, Liu, Hilpisch, Kissell,
-  Quantitative Finance).
+- `ibex/` · ibex-research: ver `ibex/CLAUDE.md`.
 
-## Cómo retomar el trabajo
+## Normas comunes
 
-1. Leer esta bitácora entera (sobre todo "Estado actual", "Decisiones" y "Próximos pasos").
-2. Pedir acceso a `C:\Projectos\Trading\ibex-research` (y a `C:\Projectos\libros\trading\extraido` si hacen falta
-   los libros). Trabajar sobre una COPIA de `data/market_data.db` para cualquier análisis.
-3. Desde la nube no hay acceso a IB, FRED, Yahoo ni MetalCharts: las descargas las ejecuta Javier en su PC
-   (`ibex-data update`, `macro-update`...). Para trabajar: `pip install -e ".[ib,dev]"` (sin `ib_async` fallan 2
-   tests de `test_sources.py`). Antes de cada commit: `ruff check src tests`, `ruff format src tests`, `mypy`,
-   `pytest` (lo mismo ejecuta la CI de GitHub en cada push).
-   Para refactorizar sin cambiar resultados: guardar antes la salida de los comandos (status, quality, A y B) sobre
-   una copia de la base de datos y compararla después (así se hizo en la 0.3.0).
-4. Comandos de la estrategia B: `ibex-data run-strategy-b`, `strategy-b-report`, `strategy-b-now`.
-5. Norma de trabajo: antes de cambiar cualquier archivo del proyecto, explicar a Javier qué se cambia y esperar su ok.
+- Antes de cambiar cualquier archivo: explicar a Javier qué se cambia y esperar su ok.
+- Las reglas de una estrategia se fijan antes de mirar resultados; una variante es una versión nueva.
+- Investigación sobre COPIAS de las bases de datos; las bases (`*/data/*.db`) no se suben a GitHub.
+- Para refactorizar sin cambiar resultados: guardar antes la salida de los comandos sobre una copia de la base de
+  datos y compararla después.
+- Antes de cada commit: ruff, ruff format, mypy y pytest en el proyecto tocado (la CI hace lo mismo en cada push).
 
-### Metodología usada en las comparaciones (para poder repetirlas)
+## Historial
 
-- Precios: `prices_best.adj_close`, con arrastre del último cierre en días sin dato. Universo: los 35 actuales.
-- Ejecución: decisión al cierre de t, se opera al cierre de t+1, la posición cuenta desde la rentabilidad de t+2.
-- Costes: 0,1 % por lado sobre la rotación. Estrategias por valor: una porción 1/N por acción (liquidez si no está
-  dentro). Rankings: 10 valores a partes iguales, rebalanceo a fin de mes.
-- Elección con 2018-2021 y validación con 2022-2026. Sharpe deflactado de Bailey y López de Prado (2014), con
-  N = número total de estrategias probadas, para separar ventaja real de suerte.
-- Scripts de investigación en `research/` (necesitan numpy; ver `research/README.md`). Resumen de resultados en
-  `docs/investigacion.md`.
-
-## Historial de sesiones
-
-- 2026-11-30/12-01 · Capa de datos: IB, Yahoo, FRED, CSV; `prices_best`; controles de calidad; estrategia A.
-- 2026-12-02 · Primer commit en GitHub (`1bb8372`). Estrategia A evaluada: no aporta valor. Probado y descartado un
-  stop del 8 %. Análisis de riesgo de A, divisas, Ichimoku, Bollinger, Supertrend. Añadidas a `macro_series.csv`
-  Brent, WTI, gas Henry Hub y gas Europa (FRED) y el oro (nuevo proveedor `metalcharts` en `sources.py`/`cli.py`;
-  MetalCharts solo devuelve el oro desde 2020: los años anteriores dan 404).
-- 2026-12-03 · Volumen frente a materias primas y divisas. Laboratorio de 25 estrategias + 15 de los libros
-  (Kaufman, Elder, Liu, Hilpisch). Implementada la estrategia B (3 comandos, 2 tablas, 8 tests). Subido a GitHub
-  (`4a11470`). Después, refactor 0.3.0: paquetes cli/sources/storage/strategies, ruff + mypy + pre-commit + CI,
-  docs/ y research/. Comprobado que 19 comandos y 20 tablas dan resultados idénticos. Sin cambios de seguridad
-  (bloque propuesto y no aprobado: IB en solo lectura, descargas restringidas, validación de entradas).
-
-## Resultados
-
-### 2026-12-03 · Comparación de 40 estrategias (2018-2021 para elegir, 2022-2026 para validar)
-
-Scripts de investigación fuera del proyecto; costes 0,1 % por lado; ejecución al cierre siguiente; Sharpe
-deflactado (López de Prado) para corregir por número de pruebas (umbral por suerte con 40 pruebas: 0,78).
-- Comprar y mantener: 14,6 % anual, Sharpe 0,85, caída −39,9 %.
-- Momentum 12-1 (10 mejores): 22,8 %, 1,15, −35,9 % (prob. real 85 %). Único que se mantiene en ambos periodos.
-- Momentum + filtro Ibex > media 200: 17,9 %, 1,08, −20,8 %. Con control de volatilidad 15 %: 13,5 %, 0,98, −16,7 %.
-- Ninguna supera el 95 % de probabilidad real: 9 años de datos no bastan para demostrar ventaja.
-- Sin valor: reversión a la media (RSI(2), Bollinger, IBS, estocástico), osciladores de volumen (OBV, Chaikin, MFI),
-  picos de volumen, pairs trading por cointegración, momentum largo-corto, KAMA, Elder, Ichimoku, Supertrend.
-- Efecto fin de mes: el mejor en 2018-2021 (Sharpe 1,47) y el peor en 2022-2026 (−0,25): ejemplo de sobreajuste.
-- Divisas y materias primas: relaciones simultáneas (Repsol-Brent 0,42; bancos-EUR/JPY ~0,35; eléctricas contra
-  gas europeo ~−0,2) pero NO anticipan el mes siguiente; añadirlas a un modelo lo empeora. Filtro EUR/USD:
-  1.º en 2018-2021 y 16.º en 2022-2026 (suerte). El volumen sí sube los días de grandes movimientos (Repsol +23 %
-  con el Brent, bancos +21 % con el EUR/USD), pero no indica la dirección.
-- Modelo walk-forward (ridge) con MACD, RSI, divisas y materias: acierto al ordenar ≈ 0 (azar).
-
-### 2026-12-02 · Estrategia A "tendencia confirmada" (macd_rsi_tendencia v1.0) — PROVISIONAL
-
-Ejecutada sobre una copia de la base de datos (`run-strategy`, `evaluate-signals`, `signals-report`).
-Parámetros fijos de `STRATEGY_A`, costes 0,10 % por lado, entrada/salida en la apertura siguiente.
-
-- 6.526 señales (3.176 compras, 3.350 ventas) -> 3.169 operaciones (6 abiertas), 2017-01-25 -> 2026-12-01.
-- Acierto 39,1 % · media neta +0,77 % · mediana neta -1,10 % · duración media 13 sesiones.
-- Tiempo en mercado ~50 % en todos los valores.
-- Media por valor: estrategia +83,1 % frente a comprar y mantener +251,3 %.
-  Supera a comprar y mantener solo en 5 de 35: ACX, GRF, IAG, SCYR, TEF.
-- Rentabilidad bruta media tras la señal:
-  - compra: +0,3 % (5 ses), +1,2 % (20 ses), +3,4 % (60 ses)
-  - venta:  +0,0 % (5 ses), +0,9 % (20 ses), +3,4 % (60 ses)
-
-Conclusión: la venta no anticipa caídas (tras una venta el precio sube lo mismo que tras una compra);
-el cruce del MACD por sí solo apenas distingue momentos buenos de malos. Sin indicios de ventaja por ahora.
-Sesgo de supervivencia sin corregir (solo los 35 valores actuales del índice).
-
-## Decisiones
-
-- 2026-12-03 · Estrategia principal: B = momentum 12-1 (10 valores) + filtro Ibex a partes iguales > media 200
-  + control de volatilidad 15 % (60 sesiones). Parámetros fijos (versión 1.0).
-- 2026-12-02 · Descartado el stop de pérdidas del 8 % en la estrategia A (baja la rentabilidad de 6,9 % a 5,9 %).
-- 2026-12-02 · Divisas y materias primas se guardan como contexto, no deciden compras ni ventas.
-- 2026-12-02 · Las reglas de cada estrategia se fijan ANTES de mirar resultados; no se ajustan parámetros
-  mirando el backtest. Una variante nueva es una estrategia/versión nueva, no un retoque de la anterior.
-- Prueba en cuenta demo/paper de Interactive Brokers antes de operar en real.
-- Foco: acciones del Ibex 35 con el contexto del euro y sus cruces (EUR/USD, GBP, JPY, CNH) y tipos de interés.
-- Python, SQLite, sin pandas en el núcleo.
-
-## Próximos pasos
-
-1. Importar la composición histórica del Ibex 35 (empresas que salieron): el sesgo de supervivencia es lo que más
-   puede estar inflando el momentum.
-2. Ampliar la historia (si IB lo permite, desde 2005-2010) para incluir 2008 y 2011-2012.
-3. Paper trading de la estrategia B con IB: usar `strategy-b-now` cada fin de mes.
-4. Opcional: optimización walk-forward de parámetros, y versión 1.1 con ajuste de volatilidad semanal o mensual.
-
-## Pendientes y avisos
-
-- Propuesta de seguridad pendiente (no aprobada aún): conectar IB con `readonly=True`, descargas solo HTTPS a
-  dominios permitidos con límite de tamaño y reintentos, validación de entradas de la CLI, escrituras en transacciones.
-- Sin verificar en real: código de bolsa de IB (`IB_PRIMARY_EXCHANGE = "BM"`), símbolos de IB, si el volumen
-  es solo BME o consolidado, permisos de EUR/CNH, ids de FRED.
-- El oro solo tiene datos desde 2020 (MetalCharts); el gas europeo es mensual (FRED) y se usa con 1 mes de retraso.
-- Los resultados de todas las estrategias están afectados por el sesgo de supervivencia (solo 35 valores actuales).
-- Antes de cambiar cualquier archivo del proyecto: explicar a Javier qué se va a cambiar y esperar su aprobación.
+- 2026-12-03 · El repositorio pasa a tener varios proyectos: ibex-research se mueve a `ibex/` (con `git mv`, mismo
+  historial). Antes estaba en la raíz.

@@ -1,6 +1,6 @@
-# Datos locales (la base de datos vive solo en el PC)
-data/*.db
-data/*.db-*
+# Datos locales (las bases de datos viven solo en el PC)
+**/data/*.db
+**/data/*.db-*
 *.zip
 
 # Python
