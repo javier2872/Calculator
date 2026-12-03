@@ -1,4 +1,5 @@
-from ibex_data import config, strategy
+from ibex_data import config
+from ibex_data.strategies import macd_rsi as strategy
 
 P = config.STRATEGY_A["params"]
 D = [f"2026-01-{i:02d}" for i in range(1, 8)]

@@ -3,7 +3,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from ibex_data import portfolio, storage
+from ibex_data import storage
+from ibex_data.strategies import momentum as portfolio
 
 P = {"lookback": 252, "skip": 21, "top_n": 2, "market_sma": 200, "vol_target": 0.15, "vol_window": 60,
      "max_exposure": 1.0}

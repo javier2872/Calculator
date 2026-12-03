@@ -16,7 +16,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from . import config, storage
+from .. import config, storage
+from ..indicators import sma
 
 DAYS_YEAR = 252
 
@@ -67,17 +68,6 @@ def equal_weight_index(m: Market) -> list:
         v *= 1 + (sum(m.ret[k][t] for k in alive) / len(alive) if alive else 0.0)
         idx.append(v)
     return idx
-
-
-def sma(series: list, n: int) -> list:
-    out, s = [None] * len(series), 0.0
-    for t, x in enumerate(series):
-        s += x
-        if t >= n:
-            s -= series[t - n]
-        if t >= n - 1:
-            out[t] = s / n
-    return out
 
 
 def momentum_12_1(m: Market, t: int, lookback: int, skip: int):

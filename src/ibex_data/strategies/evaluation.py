@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import statistics
 
-from . import config, storage
+from .. import config, storage
 
 
 def _load_prices(conn, instrument_id: int):

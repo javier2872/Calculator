@@ -4,7 +4,8 @@ from __future__ import annotations
 import json
 from bisect import bisect_right
 
-from . import config, indicators, storage, strategy
+from .. import config, indicators, storage
+from . import macd_rsi as strategy
 
 
 def params_key(p: dict) -> str:

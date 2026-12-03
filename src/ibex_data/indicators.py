@@ -51,3 +51,15 @@ def rsi(values: list, n: int = 14) -> list:
         avg_loss = (avg_loss * (n - 1) + max(-c, 0.0)) / n
         out[i] = value(avg_gain, avg_loss)
     return out
+
+
+def sma(series: list, n: int) -> list:
+    """Media móvil simple; None hasta tener n valores."""
+    out, s = [None] * len(series), 0.0
+    for t, x in enumerate(series):
+        s += x
+        if t >= n:
+            s -= series[t - n]
+        if t >= n - 1:
+            out[t] = s / n
+    return out

@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from ibex_data import config, evaluation, signals, storage
+from ibex_data import config, storage
+from ibex_data.strategies import evaluation, signals
 
 
 @pytest.fixture
