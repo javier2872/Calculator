@@ -186,6 +186,33 @@ CREATE TABLE IF NOT EXISTS trades (
     status        TEXT NOT NULL          -- closed | open (valorada al último cierre)
 );
 
+-- Estrategia B (y futuras de cartera): selección de cada fin de mes, antes del control de volatilidad.
+CREATE TABLE IF NOT EXISTS portfolio_targets (
+    strategy      TEXT NOT NULL,
+    version       TEXT NOT NULL,
+    date          TEXT NOT NULL,         -- fecha de decisión (último día del mes)
+    instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+    weight        REAL NOT NULL,         -- peso objetivo antes del control de volatilidad
+    score         REAL,                  -- momentum 12-1
+    rank          INTEGER,
+    filter_on     INTEGER NOT NULL,      -- 1 = el filtro del Ibex permite invertir; 0 = liquidez ese mes
+    created_at    TEXT NOT NULL,
+    PRIMARY KEY (strategy, version, date, instrument_id)
+);
+
+-- Estrategia B: resultado diario de la cartera simulada (costes incluidos).
+CREATE TABLE IF NOT EXISTS portfolio_daily (
+    strategy   TEXT NOT NULL,
+    version    TEXT NOT NULL,
+    date       TEXT NOT NULL,
+    filter_on  INTEGER NOT NULL,
+    vol_scale  REAL NOT NULL,           -- fracción invertida que permite el control de volatilidad
+    exposure   REAL NOT NULL,           -- inversión efectiva ese día
+    ret_net    REAL NOT NULL,           -- rentabilidad neta del día
+    nav        REAL NOT NULL,           -- valor acumulado (empieza en 1)
+    PRIMARY KEY (strategy, version, date)
+);
+
 CREATE TABLE IF NOT EXISTS benchmark_daily (
     symbol    TEXT NOT NULL,
     date      TEXT NOT NULL,

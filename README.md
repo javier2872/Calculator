@@ -18,7 +18,7 @@ ibex-research/
 │   └── reference/          Listas de partida que TÚ puedes editar
 │       ├── ibex_universe.csv        Las 35 acciones (ticker, nombre, bolsa, moneda)
 │       ├── fx_pairs.csv             Los 4 cruces del euro
-│       ├── macro_series.csv         Qué series de tipos de interés seguimos
+│       ├── macro_series.csv         Qué series macro seguimos (tipos, petróleo, gas, oro)
 │       └── cb_meetings_template.csv Plantilla (vacía) del calendario de bancos centrales
 ├── src/ibex_data/          El código
 │   ├── cli.py              Los comandos que escribes en la terminal
@@ -83,7 +83,7 @@ Ejecuta siempre los comandos **desde la carpeta `ibex-research`**: las rutas `da
 ### Tipos de interés y calendario (no necesita IB)
 
 ```bash
-ibex-data macro-update                                          # BCE y Fed desde FRED
+ibex-data macro-update                                          # BCE, Fed, petróleo y gas desde FRED; oro desde MetalCharts
 ibex-data import-macro-csv --code BOE_BANK_RATE --file boe.csv  # columnas: date,value
 ibex-data import-meetings --file reuniones.csv                  # columnas: bank,meeting_date
 ibex-data next-meetings
@@ -177,6 +177,23 @@ ibex-data signals-report             # informe
 Convenciones: las señales usan solo datos hasta ese día; se entra y se sale en la **apertura de la sesión siguiente**; todo en escala de precios ajustados (apertura ajustada = open × adj_close / close); solo largos, una posición por valor; costes de 0,1 % por lado. Cada señal guarda en `features` (JSON) los indicadores y el contexto: EUR/USD a 20 sesiones y diferencial BCE – Fed, que **no influyen** en la decisión.
 
 **Cómo leer el informe.** Es **provisional**: falta la composición histórica del Ibex y las empresas que salieron del índice, así que está afectado por el sesgo de supervivencia. Los precios ajustados se calculan hoy con dividendos futuros respecto a cada fecha: es una aproximación razonable, pero no es exactamente lo que se habría visto en tiempo real. Comparar siempre con "comprar y mantener".
+
+## Estrategia B: momentum + filtro del Ibex + control de volatilidad
+
+Elegida tras comparar 40 estrategias (tendencia, osciladores, volumen, rankings, divisas, materias primas y las de los libros; ver `CLAUDE.md`). Parámetros FIJOS en `STRATEGY_B` (`config.py`):
+- **Cada fin de mes**, al cierre del último día: momentum 12-1 de cada acción con un año de historia (subida entre hace 12 meses y hace 1 mes). Se compran las **10 mejores**, a partes iguales.
+- **Filtro del Ibex:** si el Ibex a partes iguales está por debajo de su media de 200 sesiones, ese mes todo queda en liquidez.
+- **Control de volatilidad**, cada día: se invierte mín(100 %, 15 % / volatilidad anual de las últimas 60 sesiones). Sin apalancamiento.
+- Se opera al **cierre de la sesión siguiente** a la decisión; costes de 0,1 % por lado; precios ajustados.
+
+```powershell
+ibex-data build-best              # antes: serie consolidada
+ibex-data run-strategy-b          # calcula y guarda (tablas portfolio_targets y portfolio_daily)
+ibex-data strategy-b-report       # informe frente a comprar y mantener (--from 2018-01-01)
+ibex-data strategy-b-now          # cartera que toca tener ahora y ranking provisional
+```
+
+Resultado 2018-2026 (provisional): 13,5 % anual, Sharpe 0,98, caída máxima −16,7 % (comprar y mantener: 14,6 %, 0,85, −39,9 %). Afectado por el sesgo de supervivencia, que favorece especialmente al momentum. Probar primero en la cuenta paper de IB.
 
 ## Qué debes verificar antes de fiarte de los datos
 

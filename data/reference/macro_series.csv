@@ -4,3 +4,8 @@ FED_FUNDS,Fed funds efectivo,USD,daily,fred,DFF
 BOE_BANK_RATE,Banco de Inglaterra tipo oficial,GBP,,csv,
 BOJ_POLICY_RATE,Banco de Japón tipo oficial,JPY,,csv,
 PBOC_LPR_1Y,China LPR a 1 año,CNY,,csv,
+BRENT,Petróleo Brent (dólares por barril),USD,daily,fred,DCOILBRENTEU
+WTI,Petróleo WTI (dólares por barril),USD,daily,fred,DCOILWTICO
+GAS_HENRY_HUB,Gas natural EE. UU. Henry Hub (dólares por millón de BTU),USD,daily,fred,DHHNGSP
+GAS_EUROPA,Gas natural Europa TTF (dólares por millón de BTU),USD,monthly,fred,PNGASEUUSDM
+GOLD,Oro (dólares por onza),USD,daily,metalcharts,xauusd

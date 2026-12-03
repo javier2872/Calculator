@@ -36,6 +36,8 @@ FX_PAIRS_CSV = DATA_DIR / "reference" / "fx_pairs.csv"
 FX_MAX_ABS_RETURN = 0.05     # salto diario máximo en divisas antes de marcarlo como sospechoso
 FX_MAX_GAP_BUSINESS_DAYS = 4
 MACRO_SERIES_CSV = DATA_DIR / "reference" / "macro_series.csv"
+METALCHARTS_FIRST_YEAR = 2016        # primer año que se descarga del oro (MetalCharts)
+METALCHARTS_PAUSE_SECONDS = 1.0      # pausa entre años, para no saturar el servicio
 QUALITY_REVIEWS_CSV = DATA_DIR / "reference" / "quality_reviews.csv"
 
 # --- Yahoo Finance (segunda fuente, solo para contrastar) ---
@@ -62,6 +64,20 @@ STRATEGY_A = {
     "version": "1.0",
     "params": {"macd_fast": 12, "macd_slow": 26, "macd_signal": 9, "rsi_period": 14,
                "rsi_max_buy": 70, "rsi_high": 70, "rsi_low": 30},
+}
+# --- Estrategia B: momentum 12-1 + filtro del Ibex + control de volatilidad. Parámetros FIJOS ---
+# Elegida el 2026-12-03 tras comparar 40 estrategias (ver CLAUDE.md). No se ajustan viendo resultados:
+# una variante nueva es una versión nueva.
+STRATEGY_B = {
+    "name": "momentum_filtro_vol",
+    "version": "1.0",
+    "params": {"lookback": 252,       # sesiones (12 meses)
+               "skip": 21,            # se ignora el último mes
+               "top_n": 10,           # valores en cartera, a partes iguales
+               "market_sma": 200,     # filtro: Ibex a partes iguales sobre su media de 200 sesiones
+               "vol_target": 0.15,    # volatilidad anual objetivo
+               "vol_window": 60,      # sesiones para medir la volatilidad
+               "max_exposure": 1.0},  # nunca más del 100 % invertido (sin apalancamiento)
 }
 COST_PER_SIDE = 0.001            # 0,1 % por operación (entrada y salida)
 OUTCOME_HORIZONS = (5, 20, 60)   # sesiones tras la señal

@@ -12,7 +12,7 @@ Uso:
     ibex-data fx-update   [--pair EURUSD]
     ibex-data fx-quality
     ibex-data load-macro [--csv macro_series.csv]
-    ibex-data macro-update [--code ECB_DFR]              # series con provider=fred
+    ibex-data macro-update [--code ECB_DFR]              # series con provider=fred o metalcharts
     ibex-data import-macro-csv --code BOE_BANK_RATE --file boe.csv   # date,value
     ibex-data import-meetings --file reuniones.csv       # bank,meeting_date
     ibex-data next-meetings
@@ -28,6 +28,9 @@ Uso:
     ibex-data evaluate-signals                                     # resultados a 5/20/60 sesiones y operaciones
     ibex-data signals-report                                       # informe (provisional, ver README)
     ibex-data benchmark-backfill [--years 10]                      # ^IBEX desde Yahoo, como referencia
+    ibex-data run-strategy-b                                       # estrategia B: momentum + filtro Ibex + control de volatilidad
+    ibex-data strategy-b-report [--from 2018-01-01]                # informe de la estrategia B frente a comprar y mantener
+    ibex-data strategy-b-now                                       # qué cartera toca tener ahora (para paper trading)
     ibex-data find-symbol sabadell                                 # busca el símbolo en IB (Gateway abierto)
 """
 from __future__ import annotations
@@ -40,8 +43,8 @@ from typing import Optional
 
 from . import config
 from . import storage
-from .sources import (IBKRFxSource, IBKRSource, YahooSource, fetch_fred, load_csv_rows,
-                      load_macro_csv)
+from .sources import (IBKRFxSource, IBKRSource, YahooSource, fetch_fred, fetch_metalcharts,
+                      load_csv_rows, load_macro_csv)
 
 
 def _instruments(conn, ticker: Optional[str]):
@@ -121,22 +124,22 @@ def collect_fx(conn, source, years: int, pair: Optional[str] = None,
     return summary
 
 
-def collect_macro(conn, fetcher, code: Optional[str] = None) -> dict:
-    """Actualiza las series con provider=fred. `fetcher(provider_id)` -> [(fecha, valor)]."""
+def collect_macro(conn, fetcher, code: Optional[str] = None, provider: str = "fred") -> dict:
+    """Actualiza las series de un proveedor (fred, metalcharts). `fetcher(provider_id)` -> [(fecha, valor)]."""
     summary = {"ok": 0, "error": 0, "rows": 0}
-    q = "SELECT * FROM macro_series WHERE provider = 'fred'" + (" AND code = ?" if code else "")
-    for s in conn.execute(q, (code,) if code else ()).fetchall():
+    q = "SELECT * FROM macro_series WHERE provider = ?" + (" AND code = ?" if code else "")
+    for s in conn.execute(q, (provider, code) if code else (provider,)).fetchall():
         started = storage.utc_now()
         try:
             if not s["provider_id"]:
                 raise ValueError("serie sin provider_id")
-            n = storage.upsert_macro_obs(conn, s["id"], fetcher(s["provider_id"]), "fred")
-            storage.log_fetch(conn, None, "fred", started, n, "ok", s["code"])
+            n = storage.upsert_macro_obs(conn, s["id"], fetcher(s["provider_id"]), provider)
+            storage.log_fetch(conn, None, provider, started, n, "ok", s["code"])
             summary["ok"] += 1
             summary["rows"] += n
             print(f"[ok]    {s['code']:16s} {n} observaciones")
         except Exception as exc:  # noqa: BLE001
-            storage.log_fetch(conn, None, "fred", started, 0, "error", f"{s['code']}: {exc}")
+            storage.log_fetch(conn, None, provider, started, 0, "error", f"{s['code']}: {exc}")
             summary["error"] += 1
             print(f"[error] {s['code']:16s} {exc}", file=sys.stderr)
     return summary
@@ -178,6 +181,54 @@ def _print_report(r: dict, cfg: dict) -> None:
               f"{r['benchmark_return']:.1%}")
     else:
         print(f"(Sin referencia {config.BENCHMARK_SYMBOL}: ejecuta benchmark-backfill.)")
+
+
+def _print_report_b(portfolio, res, cfg: dict, start: str) -> None:
+    dates = res.dates
+    t0 = next((t for t, d in enumerate(dates) if d >= start), len(dates))
+    bh = portfolio.buy_and_hold(res.market)
+    print(f"Estrategia {cfg['name']} v{cfg['version']}  —  RESULTADO PROVISIONAL")
+    print("Sin composición histórica del Ibex (sesgo de supervivencia, que favorece especialmente al momentum).")
+    print(f"Periodo: {dates[t0]} -> {dates[-1]}. Costes {config.COST_PER_SIDE:.2%} por lado.\n")
+    print(f"{'':24}{'Anual':>8}{'Sharpe':>8}{'Caída máx':>11}{'Covid':>8}{'Invertido':>11}")
+    for label, r, expo in (("Estrategia B", res.ret, res.exposure), ("Comprar y mantener", bh, None)):
+        s = portfolio.stats(r[t0:])
+        covid = portfolio.window_return(dates, r, "2020-02-19", "2020-03-16")
+        inv = f"{sum(expo[t0:]) / len(expo[t0:]):>11.0%}" if expo else f"{'100%':>11}"
+        print(f"{label:24}{_pct(s['cagr'])}{s['sharpe'] or 0:8.2f}{_pct(s['mdd'], 11)}{_pct(covid)}{inv}")
+    print("\nPor año:")
+    for y in sorted({d[:4] for d in dates[t0:]}):
+        b = portfolio.window_return(dates, res.ret, f"{y}-01-01", f"{y}-12-31")
+        h = portfolio.window_return(dates, bh, f"{y}-01-01", f"{y}-12-31")
+        print(f"  {y}  estrategia {b:7.1%}   comprar y mantener {h:7.1%}")
+    cash = [d for d in res.targets if d >= start and not res.filter_on[dates.index(d)]]
+    print(f"\nMeses en liquidez por el filtro del Ibex: {len(cash)} de {sum(1 for d in res.targets if d >= start)}")
+
+
+def _print_now_b(res, cfg: dict) -> None:
+    m, p = res.market, cfg["params"]
+    last = max(res.targets) if res.targets else None
+    idx, idx_sma = res.index_now
+    print(f"Estrategia {cfg['name']} v{cfg['version']}  —  datos hasta {res.dates[-1]}")
+    if last is None:
+        print("Aún no hay ningún fin de mes con datos suficientes.")
+        return
+    on = res.filter_on[res.dates.index(last)]
+    scale = res.scale[-1]
+    print(f"Última decisión: {last} (fin de mes). Filtro del Ibex: {'INVERTIR' if on else 'LIQUIDEZ'}.")
+    print(f"Control de volatilidad hoy: invertir el {scale:.0%} de lo previsto.\n")
+    if on:
+        print(f"{'Puesto':>6}  {'Valor':6} {'Momentum 12-1':>14} {'Peso hoy':>9}")
+        for k, w, mom, rk in res.targets[last]:
+            print(f"{rk:>6}  {m.tickers[k]:6} {mom:>14.1%} {w * scale:>9.1%}")
+        print(f"{'':>6}  {'Liquidez':6} {'':>14} {1 - scale:>9.1%}")
+    else:
+        print("Este mes toda la cartera está en liquidez.")
+    state = "por encima" if idx_sma is not None and idx > idx_sma else "por debajo"
+    print(f"\nProvisional (si el mes acabara hoy): el Ibex a partes iguales está {state} de su media de "
+          f"{p['market_sma']} sesiones.")
+    print("Ranking provisional: " + ", ".join(f"{m.tickers[k]} {mom:.0%}" for k, mom in res.ranking_now[:p["top_n"]]))
+    print("La próxima decisión se toma al cierre del último día del mes y se opera al cierre del día siguiente.")
 
 
 def _ibkr() -> IBKRSource:
@@ -247,6 +298,10 @@ def main(argv=None) -> int:
     sub.add_parser("signals-report")
     p = sub.add_parser("benchmark-backfill")
     p.add_argument("--years", type=int, default=config.HISTORY_YEARS)
+    sub.add_parser("run-strategy-b")
+    p = sub.add_parser("strategy-b-report")
+    p.add_argument("--from", dest="start", default="2018-01-01")
+    sub.add_parser("strategy-b-now")
     p = sub.add_parser("build-best")
     p.add_argument("--ticker")
     sub.add_parser("status")
@@ -325,6 +380,8 @@ def main(argv=None) -> int:
         print(f"{storage.load_macro_series_csv(conn, args.csv)} series cargadas")
     elif args.cmd == "macro-update":
         summary = collect_macro(conn, fetch_fred, args.code)
+        extra = collect_macro(conn, fetch_metalcharts, args.code, provider="metalcharts")
+        summary = {k: summary[k] + extra[k] for k in summary}
         print(summary)
         return 1 if summary["error"] else 0
     elif args.cmd == "import-macro-csv":
@@ -366,6 +423,21 @@ def main(argv=None) -> int:
 
         cfg = config.STRATEGY_A
         _print_report(evaluation.report(conn, cfg["name"], cfg["version"]), cfg)
+    elif args.cmd in ("run-strategy-b", "strategy-b-report", "strategy-b-now"):
+        from . import portfolio
+
+        cfg = config.STRATEGY_B
+        m = portfolio.load_market(conn)
+        if not m.dates:
+            print("No hay precios en prices_best. Ejecuta antes build-best.")
+            return 1
+        res = portfolio.run(m, cfg["params"])
+        if args.cmd == "run-strategy-b":
+            print(portfolio.save(conn, res, cfg["name"], cfg["version"]))
+        elif args.cmd == "strategy-b-report":
+            _print_report_b(portfolio, res, cfg, args.start)
+        else:
+            _print_now_b(res, cfg)
     elif args.cmd == "benchmark-backfill":
         today = date.today()
         with YahooSource(pause_seconds=config.YAHOO_PAUSE_SECONDS) as source:

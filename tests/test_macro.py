@@ -4,7 +4,7 @@ import pytest
 
 from ibex_data import storage
 from ibex_data.cli import collect_macro
-from ibex_data.sources import load_macro_csv, parse_fred_csv
+from ibex_data.sources import fetch_metalcharts, load_macro_csv, parse_fred_csv, parse_metalcharts_csv
 
 
 @pytest.fixture
@@ -59,3 +59,36 @@ def test_load_macro_csv(tmp_path):
     f = tmp_path / "x.csv"
     f.write_text("date,value\n2026-01-01,0.25\n2026-02-01,\n")
     assert load_macro_csv(f) == [(date(2026, 1, 1), 0.25)]
+
+
+def test_parse_metalcharts_csv_takes_date_and_close():
+    text = "date,open,high,low,close\n2025-01-02,2623.67,2660.0,2620.1,2658.5\n2025-01-03,2658.5,2665.0,2635.2,\n"
+    assert parse_metalcharts_csv(text) == [(date(2025, 1, 2), 2658.5)]
+    with pytest.raises(ValueError):
+        parse_metalcharts_csv("fecha,precio\n2025-01-02,1\n")
+
+
+def test_fetch_metalcharts_joins_years_and_skips_missing_year():
+    from urllib.error import HTTPError
+
+    calls = []
+
+    def get(url):
+        calls.append(url)
+        if url.endswith("2025.csv"):
+            raise HTTPError(url, 404, "no existe", None, None)
+        year = url[-8:-4]
+        return f"date,open,high,low,close\n{year}-06-02,1,1,1,{year}.5\n"
+
+    rows = fetch_metalcharts("xauusd", 2024, 2026, get=get, pause_seconds=0)
+    assert calls[0] == "https://metalcharts.org/data/xauusd-daily-2024.csv"
+    assert rows == [(date(2024, 6, 2), 2024.5), (date(2026, 6, 2), 2026.5)]
+
+
+def test_collect_macro_by_provider(conn):
+    storage.upsert_macro_series(conn, "FRED_X", provider="fred", provider_id="X")
+    storage.upsert_macro_series(conn, "GOLD", provider="metalcharts", provider_id="xauusd")
+    summary = collect_macro(conn, lambda pid: [(date(2026, 1, 1), 2000.0)], provider="metalcharts")
+    assert summary == {"ok": 1, "error": 0, "rows": 1}
+    sid = conn.execute("SELECT id FROM macro_series WHERE code = 'GOLD'").fetchone()["id"]
+    assert conn.execute("SELECT COUNT(*) FROM macro_observations WHERE series_id = ?", (sid,)).fetchone()[0] == 1
