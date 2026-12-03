@@ -10,26 +10,30 @@ Esto es solo la **capa de datos** (el primer bloque del sistema). Todavía no ha
 
 ```
 ibex-research/
-├── pyproject.toml          Define el proyecto, sus dependencias y el comando `ibex-data`
-├── README.md               Este documento
-├── .gitignore              Evita subir a git la base de datos y archivos temporales
+├── pyproject.toml              Proyecto, dependencias, comando `ibex-data` y configuración de ruff, mypy y pytest
+├── README.md · CHANGELOG.md    Este documento · historial de versiones
+├── CLAUDE.md                   Bitácora: estado, decisiones, resultados y próximos pasos
+├── .github/workflows/ci.yml    Tests, estilo y tipos automáticos en cada push (Windows y Linux)
+├── .pre-commit-config.yaml     Las mismas comprobaciones antes de cada commit
 ├── data/
-│   ├── market_data.db      La base de datos (se crea sola; aquí se guarda todo)
-│   └── reference/          Listas de partida que TÚ puedes editar
-│       ├── ibex_universe.csv        Las 35 acciones (ticker, nombre, bolsa, moneda)
-│       ├── fx_pairs.csv             Los 4 cruces del euro
-│       ├── macro_series.csv         Qué series macro seguimos (tipos, petróleo, gas, oro)
-│       └── cb_meetings_template.csv Plantilla (vacía) del calendario de bancos centrales
-├── src/ibex_data/          El código
-│   ├── cli.py              Los comandos que escribes en la terminal
-│   ├── config.py           Ajustes: rutas, puerto de IB, umbrales de calidad
-│   ├── storage.py          Define las tablas y guarda/lee datos en SQLite
-│   ├── sources.py          De dónde vienen los datos: Interactive Brokers, FRED y CSV
-│   └── quality.py          Detecta datos sospechosos (saltos, huecos, volumen 0...)
-└── tests/                  Pruebas automáticas (36); comprueban que el código hace lo que dice
+│   ├── market_data.db          La base de datos (se crea sola; no se sube a git)
+│   └── reference/              Listas de partida que TÚ puedes editar (acciones, cruces, series macro, revisiones)
+├── docs/                       Arquitectura y metodología de la investigación
+├── research/                   Scripts con los que se compararon las estrategias (no forman parte del paquete)
+├── src/ibex_data/
+│   ├── cli/                    Comandos de terminal, uno por tema: data, quality, macro, strategies
+│   ├── sources/                De dónde vienen los datos: ibkr, fred, metalcharts, yahoo, csv_files
+│   ├── storage/                Base de datos SQLite: schema.sql y funciones por tema (precios, fx, macro, incidencias)
+│   ├── strategies/             Estrategia A (macd_rsi, signals, evaluation) y estrategia B (momentum)
+│   ├── consolidate.py          Serie única `prices_best` a partir de IB y Yahoo
+│   ├── quality.py              Detecta datos sospechosos (saltos, huecos, volumen 0...)
+│   ├── indicators.py           EMA, MACD, RSI y media móvil, en Python puro
+│   └── config.py               Ajustes: rutas, puerto de IB, umbrales, parámetros de las estrategias
+└── tests/                      Pruebas automáticas
 ```
 
-Flujo: `sources.py` obtiene datos → `storage.py` los guarda en `data/market_data.db` → `quality.py` los revisa → el resto del sistema (estrategia, backtest) leerá esa base de datos.
+Flujo: `sources/` obtiene los datos → `storage/` los guarda en `data/market_data.db` → `quality.py` los revisa y
+`consolidate.py` crea `prices_best` → `strategies/` calcula señales y carteras sobre esa serie.
 
 ## Qué guarda la base de datos
 
@@ -53,7 +57,7 @@ python -m venv .venv                      # entorno aislado (una sola vez)
 source .venv/bin/activate                 # Windows: .venv\Scripts\activate
 pip install -e ".[ib,calendar,dev]"       # instala el proyecto y sus extras
 
-pytest                                    # opcional: comprueba que todo funciona (72 tests)
+pytest                                    # opcional: comprueba que todo funciona
 ```
 
 Prepara la base de datos y las listas (no necesita Interactive Brokers):
@@ -211,77 +215,16 @@ Resultado 2018-2026 (provisional): 13,5 % anual, Sharpe 0,98, caída máxima −
 
 Ingresos por divisa de cada empresa → estrategia v1 que solo registra señales → backtest → evaluador de riesgo → paper trading → automatización.
 
+## Desarrollo
 
-
-## Mas info
-
-Python normal, `ibex-research.zip`, y ahora pasan los 52 tests. También he probado los pasos de arranque en una carpeta vacía y funcionan.
-
-## Para qué sirve cada parte
-
-- **`src/ibex_data/`** es el código, y solo hay cinco ficheros:
-  - `cli.py` tiene los comandos que escribes.
-  - `config.py` tiene los ajustes, como el puerto de IB y los umbrales de calidad.
-  - `storage.py` define las tablas y guarda los datos.
-  - `sources.py` dice de dónde vienen los datos (Interactive Brokers, FRED o CSV).
-  - `quality.py` detecta datos sospechosos.
-- **`data/reference/`** son listas de partida que puedes editar: las 35 acciones, los 4 cruces del euro y las series de tipos de interés.
-- **`data/market_data.db`** es la base de datos, donde se guarda todo. Se crea sola.
-- **`tests/`** son pruebas automáticas que comprueban que el código hace lo que dice.
-- **`pyproject.toml`** define el proyecto y crea el comando `ibex-data`.
-
-## Cómo arrancarlo
-
-1. Descomprime el zip y entra en la carpeta `ibex-research`.
-2. Crea el entorno y actívalo:
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate      # En Windows: .venv\Scripts\activate
-   ```
-3. Instala:
-   ```bash
-   pip install -e ".[ib,calendar,dev]"
-   ```
-4. Prepara la base de datos:
-   ```bash
-   ibex-data init-db
-   ibex-data load-universe
-   ibex-data load-fx
-   ibex-data load-macro
-   ```
-5. Mira qué hay:
-   ```bash
-   ibex-data status
-   ```
-   Al principio verás 35 acciones, 4 pares, 5 series y 0 precios.
-
-## Descargar precios
-
-Para descargar precios necesitas **IB Gateway abierto en modo paper**. Empieza con un solo ticker, no con la descarga completa:
-
-```bash
-ibex-data backfill --ticker SAN
+```powershell
+pip install -e ".[ib,dev]"        # proyecto + herramientas de desarrollo
+pre-commit install                # comprobaciones automáticas antes de cada commit (una sola vez)
+pytest --cov                      # tests con cobertura
+ruff check src tests              # estilo y errores típicos
+ruff format src tests             # formato automático
+mypy                              # tipos
 ```
 
-## Qué haces con estos datos
-
-De momento solo los guardas y los compruebas. Son la base de lo que viene:
-
-- **La estrategia**, que leerá esta base de datos y registrará señales.
-- **El backtest**.
-
-Para ver los datos puedes abrir `data/market_data.db` con [DB Browser for SQLite](https://sqlitebrowser.org/) (gratis). El README tiene también un ejemplo con Python.
-
-## Antes de fiarte de los datos
-
-El README incluye la lista de lo que debes verificar. Lo principal:
-
-- El código de bolsa de IB.
-- Los símbolos.
-- El acceso a EUR/CNH.
-
-> ⚠️ La conexión con IB y con FRED **no se ha probado en real**.
-
----
-
-*Esto es información, no una recomendación de inversión.*
+GitHub Actions ejecuta lo mismo en cada push (`.github/workflows/ci.yml`). Normas: las reglas de una estrategia no se
+ajustan mirando resultados (una variante es una versión nueva) y cada cambio se anota en `CHANGELOG.md` y `CLAUDE.md`.

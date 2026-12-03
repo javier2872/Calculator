@@ -28,11 +28,12 @@ Uso:
     ibex-data evaluate-signals                                     # resultados a 5/20/60 sesiones y operaciones
     ibex-data signals-report                                       # informe (provisional, ver README)
     ibex-data benchmark-backfill [--years 10]                      # ^IBEX desde Yahoo, como referencia
-    ibex-data run-strategy-b                                       # estrategia B: momentum + filtro Ibex + control de volatilidad
-    ibex-data strategy-b-report [--from 2018-01-01]                # informe de la estrategia B frente a comprar y mantener
+    ibex-data run-strategy-b                                       # estrategia B (momentum + filtro + volatilidad)
+    ibex-data strategy-b-report [--from 2018-01-01]                # informe B frente a comprar y mantener
     ibex-data strategy-b-now                                       # qué cartera toca tener ahora (para paper trading)
     ibex-data find-symbol sabadell                                 # busca el símbolo en IB (Gateway abierto)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -44,8 +45,9 @@ COMMAND_GROUPS = (data, quality, macro, strategies)
 
 
 def build_parser() -> tuple[argparse.ArgumentParser, dict]:
-    parser = argparse.ArgumentParser(prog="ibex-data", description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        prog="ibex-data", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
     handlers: dict = {}
     for group in COMMAND_GROUPS:

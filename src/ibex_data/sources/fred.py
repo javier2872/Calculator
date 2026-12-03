@@ -1,4 +1,5 @@
 """FRED (Reserva Federal de San Luis): series macro por CSV público, sin clave."""
+
 from __future__ import annotations
 
 import csv

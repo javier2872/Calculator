@@ -1,10 +1,10 @@
 """MetalCharts: CSV anuales del oro (y otros metales)."""
+
 from __future__ import annotations
 
 import csv
 import time
 from datetime import date
-from typing import Optional
 
 from .common import _to_date
 
@@ -31,13 +31,18 @@ def parse_metalcharts_csv(text: str) -> list[tuple]:
 def _http_get_text(url: str, timeout: int = 30) -> str:
     from urllib.request import Request, urlopen
 
-    req = Request(url, headers={"User-Agent": "ibex-data/0.1"})
+    req = Request(url, headers={"User-Agent": "ibex-data/0.1"})  # noqa: S310 - URL fija de MetalCharts
     with urlopen(req, timeout=timeout) as resp:  # noqa: S310 - URL fija de MetalCharts
         return resp.read().decode("utf-8")
 
 
-def fetch_metalcharts(provider_id: str, first_year: Optional[int] = None, last_year: Optional[int] = None,
-                      get=None, pause_seconds: Optional[float] = None) -> list[tuple]:
+def fetch_metalcharts(
+    provider_id: str,
+    first_year: int | None = None,
+    last_year: int | None = None,
+    get=None,
+    pause_seconds: float | None = None,
+) -> list[tuple]:
     """Descarga los CSV anuales de MetalCharts (p. ej. provider_id='xauusd' para el oro) y los une.
 
     Un año que no existe (404) se salta; si no llega ningún dato, es un error.

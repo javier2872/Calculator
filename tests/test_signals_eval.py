@@ -25,14 +25,16 @@ def make_prices(conn, ticker, closes, start_day=1):
         prev = cl
     conn.executemany(
         "INSERT INTO prices_best (instrument_id, date, open, high, low, close, adj_close, volume, price_source,"
-        " adj_source, note, built_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+        " adj_source, note, built_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        rows,
+    )
     conn.commit()
     return iid
 
 
 def zigzag():
     # 40 sesiones de bajada, subida, bajada: produce cruces del MACD en ambos sentidos
-    return ([100 - i for i in range(40)] + [60 + 2 * i for i in range(40)] + [140 - 2 * i for i in range(40)])
+    return [100 - i for i in range(40)] + [60 + 2 * i for i in range(40)] + [140 - 2 * i for i in range(40)]
 
 
 def test_run_strategy_creates_indicators_and_alternating_signals(conn):
@@ -40,7 +42,7 @@ def test_run_strategy_creates_indicators_and_alternating_signals(conn):
     s = signals.run_strategy(conn, "SAN")
     assert s["buy"] >= 1 and s["sell"] >= 1
     kinds = [r["signal"] for r in conn.execute("SELECT signal FROM signals ORDER BY date")]
-    assert kinds[0] == "buy" and all(a != b for a, b in zip(kinds, kinds[1:]))   # el cruce alterna
+    assert kinds[0] == "buy" and all(a != b for a, b in zip(kinds, kinds[1:]))  # el cruce alterna
     f = json.loads(conn.execute("SELECT features FROM signals").fetchone()["features"])
     assert {"macd", "macd_signal", "macd_hist", "rsi", "rsi_flag", "eurusd_ret_20d", "ecb_minus_fed"} <= set(f)
     assert conn.execute("SELECT COUNT(*) FROM indicators_daily").fetchone()[0] == len(zigzag())
@@ -54,7 +56,7 @@ def test_run_strategy_is_idempotent_and_respects_from(conn):
     assert conn.execute("SELECT COUNT(*) FROM signals").fetchone()[0] == n
     last = conn.execute("SELECT MAX(date) d FROM signals").fetchone()["d"]
     signals.run_strategy(conn, "SAN", start=last)
-    assert conn.execute("SELECT COUNT(*) FROM signals").fetchone()[0] == n   # reemplaza desde esa fecha
+    assert conn.execute("SELECT COUNT(*) FROM signals").fetchone()[0] == n  # reemplaza desde esa fecha
 
 
 def test_signal_uses_no_future_data(conn):
@@ -84,14 +86,14 @@ def test_context_uses_only_data_known_at_the_date(conn):
 
 
 def test_evaluate_enters_next_open_applies_costs_and_alternates(conn):
-    iid = make_prices(conn, "SAN", zigzag())
+    make_prices(conn, "SAN", zigzag())
     signals.run_strategy(conn, "SAN")
     cfg = config.STRATEGY_A
     summary = evaluation.evaluate(conn, cfg["name"], cfg["version"], cost=0.001)
     assert summary["trades"] >= 1
     t = conn.execute("SELECT * FROM trades ORDER BY entry_date").fetchone()
     sig = conn.execute("SELECT date FROM signals WHERE signal = 'buy' ORDER BY date").fetchone()["date"]
-    assert t["entry_date"] > sig                                     # nunca el día de la propia señal
+    assert t["entry_date"] > sig  # nunca el día de la propia señal
     assert t["net_ret"] == pytest.approx(t["exit_price"] * 0.999 / (t["entry_price"] * 1.001) - 1)
     assert t["net_ret"] < t["gross_ret"]
     out = conn.execute("SELECT * FROM signal_outcomes").fetchall()

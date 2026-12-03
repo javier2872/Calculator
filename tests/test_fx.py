@@ -1,7 +1,6 @@
 import pytest
 
-from ibex_data import quality
-from ibex_data import storage
+from ibex_data import quality, storage
 from ibex_data.cli import collect_fx
 
 

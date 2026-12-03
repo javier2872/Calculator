@@ -1,4 +1,5 @@
 """Comandos de las estrategias A (MACD + RSI) y B (momentum + filtro Ibex + control de volatilidad)."""
+
 from __future__ import annotations
 
 import statistics
@@ -17,8 +18,14 @@ def register(sub) -> dict:
     p = sub.add_parser("strategy-b-report")
     p.add_argument("--from", dest="start", default="2018-01-01")
     sub.add_parser("strategy-b-now")
-    return {"run-strategy": run_strategy, "evaluate-signals": evaluate_signals, "signals-report": signals_report,
-            "run-strategy-b": strategy_b, "strategy-b-report": strategy_b, "strategy-b-now": strategy_b}
+    return {
+        "run-strategy": run_strategy,
+        "evaluate-signals": evaluate_signals,
+        "signals-report": signals_report,
+        "run-strategy-b": strategy_b,
+        "strategy-b-report": strategy_b,
+        "strategy-b-now": strategy_b,
+    }
 
 
 def run_strategy(conn, args):
@@ -65,30 +72,43 @@ def _print_report(r: dict, cfg: dict) -> None:
     if not r["n_trades"]:
         print("No hay operaciones. Ejecuta antes run-strategy y evaluate-signals.")
         return
-    print(f"Operaciones: {r['n_trades']} (abiertas: {r['open_trades']})  |  acierto: {r['win_rate']:.1%}  |  "
-          f"media neta: {r['mean_net']:.2%}  |  mediana neta: {r['median_net']:.2%}  |  "
-          f"duración media: {r['mean_holding_days']:.0f} sesiones")
-    print(f"Costes incluidos: {config.COST_PER_SIDE:.2%} por lado. Periodo de las operaciones: "
-          f"{r['first_entry']} -> {r['last_exit']}")
+    print(
+        f"Operaciones: {r['n_trades']} (abiertas: {r['open_trades']})  |  acierto: {r['win_rate']:.1%}  |  "
+        f"media neta: {r['mean_net']:.2%}  |  mediana neta: {r['median_net']:.2%}  |  "
+        f"duración media: {r['mean_holding_days']:.0f} sesiones"
+    )
+    print(
+        f"Costes incluidos: {config.COST_PER_SIDE:.2%} por lado. Periodo de las operaciones: "
+        f"{r['first_entry']} -> {r['last_exit']}"
+    )
     print("\nResultado de las señales (rentabilidad bruta media tras la señal, entrando en la apertura siguiente):")
     for sig, o in r["outcomes"].items():
-        print(f"  {sig:4s} n={o['n']:5d}   5 ses: {_pct(o.get('ret_5'))}   20 ses: {_pct(o.get('ret_20'))}   "
-              f"60 ses: {_pct(o.get('ret_60'))}")
+        print(
+            f"  {sig:4s} n={o['n']:5d}   5 ses: {_pct(o.get('ret_5'))}   20 ses: {_pct(o.get('ret_20'))}   "
+            f"60 ses: {_pct(o.get('ret_60'))}"
+        )
     print("  (Tras una venta, lo bueno es que el precio caiga: valores negativos.)")
     rows = r["per_instrument"]
     print(f"\n{'Valor':6s} {'Ops':>4s} {'Estrategia':>11s} {'Comprar y mantener':>19s} {'Tiempo en mercado':>18s}")
     for x in rows:
-        print(f"{x['ticker']:6s} {x['trades']:4d} {_pct(x['strategy_return'], 11)} {_pct(x['buy_hold_return'], 19)} "
-              f"{_pct(x['time_in_market'], 18)}")
+        print(
+            f"{x['ticker']:6s} {x['trades']:4d} {_pct(x['strategy_return'], 11)} {_pct(x['buy_hold_return'], 19)} "
+            f"{_pct(x['time_in_market'], 18)}"
+        )
     strat = [x["strategy_return"] for x in rows]
     bh = [x["buy_hold_return"] for x in rows if x["buy_hold_return"] is not None]
-    print(f"\nMedia por valor: estrategia {statistics.mean(strat):.1%} | comprar y mantener "
-          f"{statistics.mean(bh):.1%}" if bh else "")
+    print(
+        f"\nMedia por valor: estrategia {statistics.mean(strat):.1%} | comprar y mantener {statistics.mean(bh):.1%}"
+        if bh
+        else ""
+    )
     wins = sum(1 for x in rows if x["buy_hold_return"] is not None and x["strategy_return"] > x["buy_hold_return"])
     print(f"Valores en los que la estrategia supera a comprar y mantener: {wins} de {len(rows)}")
     if "benchmark_return" in r:
-        print(f"Referencia {config.BENCHMARK_SYMBOL} (índice de precio) desde la primera entrada: "
-              f"{r['benchmark_return']:.1%}")
+        print(
+            f"Referencia {config.BENCHMARK_SYMBOL} (índice de precio) desde la primera entrada: "
+            f"{r['benchmark_return']:.1%}"
+        )
     else:
         print(f"(Sin referencia {config.BENCHMARK_SYMBOL}: ejecuta benchmark-backfill.)")
 
@@ -135,7 +155,9 @@ def _print_now_b(res, cfg: dict) -> None:
     else:
         print("Este mes toda la cartera está en liquidez.")
     state = "por encima" if idx_sma is not None and idx > idx_sma else "por debajo"
-    print(f"\nProvisional (si el mes acabara hoy): el Ibex a partes iguales está {state} de su media de "
-          f"{p['market_sma']} sesiones.")
-    print("Ranking provisional: " + ", ".join(f"{m.tickers[k]} {mom:.0%}" for k, mom in res.ranking_now[:p["top_n"]]))
+    print(
+        f"\nProvisional (si el mes acabara hoy): el Ibex a partes iguales está {state} de su media de "
+        f"{p['market_sma']} sesiones."
+    )
+    print("Ranking provisional: " + ", ".join(f"{m.tickers[k]} {mom:.0%}" for k, mom in res.ranking_now[: p["top_n"]]))
     print("La próxima decisión se toma al cierre del último día del mes y se opera al cierre del día siguiente.")

@@ -6,8 +6,15 @@ import pytest
 from ibex_data import storage
 from ibex_data.strategies import momentum as portfolio
 
-P = {"lookback": 252, "skip": 21, "top_n": 2, "market_sma": 200, "vol_target": 0.15, "vol_window": 60,
-     "max_exposure": 1.0}
+P = {
+    "lookback": 252,
+    "skip": 21,
+    "top_n": 2,
+    "market_sma": 200,
+    "vol_target": 0.15,
+    "vol_window": 60,
+    "max_exposure": 1.0,
+}
 
 
 def sessions(n, start=date(2020, 1, 1)):
@@ -57,7 +64,7 @@ def test_no_momentum_without_one_year_of_history():
 
 def test_filter_goes_to_cash_when_index_below_its_average():
     n = 320
-    falling = [0.001] * 250 + [-0.004] * (n - 250)          # el índice cae al final
+    falling = [0.001] * 250 + [-0.004] * (n - 250)  # el índice cae al final
     m = market({"A": falling, "B": [x * 0.5 for x in falling], "C": falling})
     res = portfolio.run(m, P, cost=0.0)
     last_me = max(res.targets)
@@ -77,8 +84,8 @@ def test_invests_when_index_above_average():
 
 def test_volatility_control_reduces_exposure_and_never_exceeds_one():
     n = 400
-    calm = [0.001 + (0.002 if i % 2 else -0.002) for i in range(n)]       # ~3 % anual de volatilidad
-    wild = [0.001 + (0.04 if i % 2 else -0.04) for i in range(n)]         # ~63 % anual
+    calm = [0.001 + (0.002 if i % 2 else -0.002) for i in range(n)]  # ~3 % anual de volatilidad
+    wild = [0.001 + (0.04 if i % 2 else -0.04) for i in range(n)]  # ~63 % anual
     for path, expect_low in ((calm, False), (wild, True)):
         m = market({"A": path, "B": path, "C": [0.0] * n})
         res = portfolio.run(m, P, cost=0.0)
@@ -94,7 +101,7 @@ def test_no_lookahead_weights_apply_two_sessions_later():
     weights = [{} for _ in m.dates]
     weights[3] = {0: 1.0}
     rets, expo = portfolio.portfolio_returns(m, weights, cost=0.0)
-    assert expo[4] == 0 and expo[5] == 1.0           # decidido al cierre de 3, se opera al cierre de 4
+    assert expo[4] == 0 and expo[5] == 1.0  # decidido al cierre de 3, se opera al cierre de 4
     assert rets[4] == 0 and rets[5] == pytest.approx(0.01)
 
 

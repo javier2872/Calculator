@@ -1,4 +1,5 @@
 """Comandos de datos: base de datos, universo, descargas de precios y divisas, consolidación."""
+
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -10,8 +11,12 @@ from .collect import _instruments, collect, collect_fx
 
 def _ibkr() -> IBKRSource:
     return IBKRSource(
-        config.IB_HOST, config.IB_PORT, config.IB_CLIENT_ID, config.IB_PRIMARY_EXCHANGE,
-        pacing_seconds=config.PACING_SECONDS, chunk_years=config.CHUNK_YEARS,
+        config.IB_HOST,
+        config.IB_PORT,
+        config.IB_CLIENT_ID,
+        config.IB_PRIMARY_EXCHANGE,
+        pacing_seconds=config.PACING_SECONDS,
+        chunk_years=config.CHUNK_YEARS,
     )
 
 
@@ -46,10 +51,22 @@ def register(sub) -> dict:
     sub.add_parser("status")
     p = sub.add_parser("find-symbol")
     p.add_argument("text")
-    return {"init-db": init_db, "load-universe": load_universe, "backfill": prices_ib, "update": prices_ib,
-            "import-csv": import_csv, "load-fx": load_fx, "fx-backfill": fx_ib, "fx-update": fx_ib,
-            "yahoo-backfill": prices_yahoo, "yahoo-update": prices_yahoo, "benchmark-backfill": benchmark_backfill,
-            "build-best": build_best, "status": status, "find-symbol": find_symbol}
+    return {
+        "init-db": init_db,
+        "load-universe": load_universe,
+        "backfill": prices_ib,
+        "update": prices_ib,
+        "import-csv": import_csv,
+        "load-fx": load_fx,
+        "fx-backfill": fx_ib,
+        "fx-update": fx_ib,
+        "yahoo-backfill": prices_yahoo,
+        "yahoo-update": prices_yahoo,
+        "benchmark-backfill": benchmark_backfill,
+        "build-best": build_best,
+        "status": status,
+        "find-symbol": find_symbol,
+    }
 
 
 def init_db(conn, args):
@@ -63,8 +80,7 @@ def load_universe(conn, args):
 
 def prices_ib(conn, args):
     with _ibkr() as source:
-        summary = collect(conn, source, args.years, args.ticker,
-                          incremental=(args.cmd == "update"))
+        summary = collect(conn, source, args.years, args.ticker, incremental=(args.cmd == "update"))
     print(summary)
     return 1 if summary["error"] else 0
 
@@ -82,21 +98,30 @@ def load_fx(conn, args):
 
 
 def fx_ib(conn, args):
-    fx = IBKRFxSource(config.IB_HOST, config.IB_PORT, config.IB_CLIENT_ID,
-                      config.IB_PRIMARY_EXCHANGE, pacing_seconds=config.PACING_SECONDS,
-                      chunk_years=config.CHUNK_YEARS)
+    fx = IBKRFxSource(
+        config.IB_HOST,
+        config.IB_PORT,
+        config.IB_CLIENT_ID,
+        config.IB_PRIMARY_EXCHANGE,
+        pacing_seconds=config.PACING_SECONDS,
+        chunk_years=config.CHUNK_YEARS,
+    )
     with fx as source:
-        summary = collect_fx(conn, source, args.years, args.pair,
-                             incremental=(args.cmd == "fx-update"))
+        summary = collect_fx(conn, source, args.years, args.pair, incremental=(args.cmd == "fx-update"))
     print(summary)
     return 1 if summary["error"] else 0
 
 
 def prices_yahoo(conn, args):
     with YahooSource(pause_seconds=config.YAHOO_PAUSE_SECONDS) as source:
-        summary = collect(conn, source, args.years, args.ticker,
-                          incremental=(args.cmd == "yahoo-update"),
-                          symbol_for=lambda inst: config.yahoo_symbol(inst["ticker"]))
+        summary = collect(
+            conn,
+            source,
+            args.years,
+            args.ticker,
+            incremental=(args.cmd == "yahoo-update"),
+            symbol_for=lambda inst: config.yahoo_symbol(inst["ticker"]),
+        )
     print(summary)
     return 1 if summary["error"] else 0
 
@@ -104,11 +129,11 @@ def prices_yahoo(conn, args):
 def benchmark_backfill(conn, args):
     today = date.today()
     with YahooSource(pause_seconds=config.YAHOO_PAUSE_SECONDS) as source:
-        rows = source.fetch_daily(config.BENCHMARK_SYMBOL,
-                                  today - timedelta(days=int(365.25 * args.years)), today)
+        rows = source.fetch_daily(config.BENCHMARK_SYMBOL, today - timedelta(days=int(365.25 * args.years)), today)
     conn.executemany(
         "INSERT OR REPLACE INTO benchmark_daily (symbol, date, close, adj_close, source) VALUES (?, ?, ?, ?, 'yahoo')",
-        [(config.BENCHMARK_SYMBOL, r["date"].isoformat(), r["close"], r["adj_close"]) for r in rows])
+        [(config.BENCHMARK_SYMBOL, r["date"].isoformat(), r["close"], r["adj_close"]) for r in rows],
+    )
     conn.commit()
     print(f"{len(rows)} filas de {config.BENCHMARK_SYMBOL}")
 
@@ -118,10 +143,12 @@ def build_best(conn, args):
 
     summary = consolidate.build_best(conn, args.ticker)
     print(summary)
-    for r in conn.execute("SELECT i.ticker, p.date, p.note FROM prices_best p JOIN instruments i "
-                          "ON i.id = p.instrument_id WHERE p.note LIKE 'fila rellenada%' "
-                          "AND (? IS NULL OR i.ticker = ?) ORDER BY i.ticker, p.date LIMIT 50",
-                          (args.ticker, args.ticker)):
+    for r in conn.execute(
+        "SELECT i.ticker, p.date, p.note FROM prices_best p JOIN instruments i "
+        "ON i.id = p.instrument_id WHERE p.note LIKE 'fila rellenada%' "
+        "AND (? IS NULL OR i.ticker = ?) ORDER BY i.ticker, p.date LIMIT 50",
+        (args.ticker, args.ticker),
+    ):
         print(f"  rellenada: {r['ticker']} {r['date']}")
 
 
@@ -134,15 +161,20 @@ def find_symbol(conn, args):
         print("Sin resultados.")
 
 
-STATUS_TABLES = (("instruments", "Acciones en el universo"),
-                 ("prices_daily", "Precios diarios de acciones"),
-                 ("prices_best", "Precios consolidados (prices_best)"),
-                 ("signals", "Señales registradas"), ("trades", "Operaciones simuladas"),
-                 ("fx_pairs", "Pares de divisas"), ("fx_daily", "Precios diarios de divisas"),
-                 ("macro_series", "Series macro"), ("macro_observations", "Observaciones macro"),
-                 ("cb_meetings", "Reuniones de bancos centrales"),
-                 ("quality_issues", "Incidencias de calidad (acciones)"),
-                 ("fx_quality_issues", "Incidencias de calidad (divisas)"))
+STATUS_TABLES = (
+    ("instruments", "Acciones en el universo"),
+    ("prices_daily", "Precios diarios de acciones"),
+    ("prices_best", "Precios consolidados (prices_best)"),
+    ("signals", "Señales registradas"),
+    ("trades", "Operaciones simuladas"),
+    ("fx_pairs", "Pares de divisas"),
+    ("fx_daily", "Precios diarios de divisas"),
+    ("macro_series", "Series macro"),
+    ("macro_observations", "Observaciones macro"),
+    ("cb_meetings", "Reuniones de bancos centrales"),
+    ("quality_issues", "Incidencias de calidad (acciones)"),
+    ("fx_quality_issues", "Incidencias de calidad (divisas)"),
+)
 
 
 def status(conn, args):

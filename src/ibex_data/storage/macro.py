@@ -1,15 +1,17 @@
 """Series macro (tipos, materias primas) y calendario de bancos centrales."""
+
 from __future__ import annotations
 
 import csv
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 from .db import _clean, _iso, utc_now
 
 
-def upsert_macro_series(conn, code: str, name=None, currency=None, frequency=None,
-                        provider=None, provider_id=None) -> int:
+def upsert_macro_series(
+    conn, code: str, name=None, currency=None, frequency=None, provider=None, provider_id=None
+) -> int:
     conn.execute(
         """
         INSERT INTO macro_series (code, name, currency, frequency, provider, provider_id)
@@ -33,9 +35,15 @@ def load_macro_series_csv(conn, csv_path) -> int:
         for row in csv.DictReader(fh):
             code = _clean(row.get("code"))
             if code:
-                upsert_macro_series(conn, code, _clean(row.get("name")), _clean(row.get("currency")),
-                                    _clean(row.get("frequency")), _clean(row.get("provider")),
-                                    _clean(row.get("provider_id")))
+                upsert_macro_series(
+                    conn,
+                    code,
+                    _clean(row.get("name")),
+                    _clean(row.get("currency")),
+                    _clean(row.get("frequency")),
+                    _clean(row.get("provider")),
+                    _clean(row.get("provider_id")),
+                )
                 count += 1
     return count
 
@@ -64,8 +72,10 @@ def load_cb_meetings_csv(conn, csv_path, source: str = "csv") -> int:
         for row in csv.DictReader(fh):
             bank, d = _clean(row.get("bank")), _clean(row.get("meeting_date"))
             if bank and d:
-                conn.execute("INSERT OR IGNORE INTO cb_meetings (bank, meeting_date, source) "
-                             "VALUES (?, ?, ?)", (bank.upper(), d, source))
+                conn.execute(
+                    "INSERT OR IGNORE INTO cb_meetings (bank, meeting_date, source) VALUES (?, ?, ?)",
+                    (bank.upper(), d, source),
+                )
                 count += 1
     conn.commit()
     return count
@@ -75,4 +85,6 @@ def next_meetings(conn, as_of: str):
     """Próxima reunión de cada banco a partir de `as_of` (inclusive)."""
     return conn.execute(
         "SELECT bank, MIN(meeting_date) AS meeting_date FROM cb_meetings "
-        "WHERE meeting_date >= ? GROUP BY bank ORDER BY meeting_date", (as_of,)).fetchall()
+        "WHERE meeting_date >= ? GROUP BY bank ORDER BY meeting_date",
+        (as_of,),
+    ).fetchall()

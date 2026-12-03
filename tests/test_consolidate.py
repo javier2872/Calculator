@@ -13,21 +13,34 @@ def conn():
 
 
 def bar(d, close=10.0, adj=None, v=1000):
-    return {"date": d, "open": close, "high": close, "low": close, "close": close,
-            "adj_close": close if adj is None else adj, "volume": v}
+    return {
+        "date": d,
+        "open": close,
+        "high": close,
+        "low": close,
+        "close": close,
+        "adj_close": close if adj is None else adj,
+        "volume": v,
+    }
 
 
 def best(conn, ticker):
-    return {r["date"]: dict(r) for r in conn.execute(
-        """SELECT p.* FROM prices_best p JOIN instruments i ON i.id = p.instrument_id
-           WHERE i.ticker = ? ORDER BY p.date""", (ticker,))}
+    return {
+        r["date"]: dict(r)
+        for r in conn.execute(
+            """SELECT p.* FROM prices_best p JOIN instruments i ON i.id = p.instrument_id
+           WHERE i.ticker = ? ORDER BY p.date""",
+            (ticker,),
+        )
+    }
 
 
 def test_primary_wins_and_fallback_fills_missing_dates(conn):
     iid = storage.upsert_instrument(conn, "NTGY")
     storage.upsert_prices(conn, iid, [bar("2021-09-13", 21.98), bar("2021-09-15", 21.75)], "ibkr")
-    storage.upsert_prices(conn, iid, [bar("2021-09-13", 99.0), bar("2021-09-14", 21.84, v=1468663),
-                                      bar("2021-09-15", 99.0)], "yahoo")
+    storage.upsert_prices(
+        conn, iid, [bar("2021-09-13", 99.0), bar("2021-09-14", 21.84, v=1468663), bar("2021-09-15", 99.0)], "yahoo"
+    )
     summary = build_best(conn, "NTGY", adj_overrides={})
     rows = best(conn, "NTGY")
     assert rows["2021-09-13"]["close"] == 21.98 and rows["2021-09-13"]["price_source"] == "ibkr"
@@ -46,8 +59,12 @@ def test_fallback_rows_without_volume_are_not_used(conn):
 
 def test_adj_close_override_only_before_cutoff(conn):
     iid = storage.upsert_instrument(conn, "IAG")
-    storage.upsert_prices(conn, iid, [bar("2020-07-01", 1.6144, adj=1.2931), bar("2020-07-02", 1.6999, adj=1.6187)], "ibkr")
-    storage.upsert_prices(conn, iid, [bar("2020-07-01", 1.6144, adj=1.5374), bar("2020-07-02", 1.6999, adj=1.6188)], "yahoo")
+    storage.upsert_prices(
+        conn, iid, [bar("2020-07-01", 1.6144, adj=1.2931), bar("2020-07-02", 1.6999, adj=1.6187)], "ibkr"
+    )
+    storage.upsert_prices(
+        conn, iid, [bar("2020-07-01", 1.6144, adj=1.5374), bar("2020-07-02", 1.6999, adj=1.6188)], "yahoo"
+    )
     summary = build_best(conn, "IAG", adj_overrides={"IAG": {"before": "2020-07-02"}})
     rows = best(conn, "IAG")
     assert rows["2020-07-01"]["adj_close"] == 1.5374 and rows["2020-07-01"]["adj_source"] == "yahoo"
@@ -83,12 +100,16 @@ def test_only_one_source_available(conn):
 
 def test_adj_override_rescales_when_fallback_lacks_the_date(conn):
     iid = storage.upsert_instrument(conn, "IAG")
-    storage.upsert_prices(conn, iid, [bar("2020-06-01", 10, adj=1.0), bar("2020-06-02", 10, adj=1.1),
-                                      bar("2020-06-03", 10, adj=1.2)], "ibkr")
+    storage.upsert_prices(
+        conn,
+        iid,
+        [bar("2020-06-01", 10, adj=1.0), bar("2020-06-02", 10, adj=1.1), bar("2020-06-03", 10, adj=1.2)],
+        "ibkr",
+    )
     storage.upsert_prices(conn, iid, [bar("2020-06-01", 10, adj=2.0), bar("2020-06-03", 10, adj=2.4)], "yahoo")
     summary = build_best(conn, "IAG", adj_overrides={"IAG": {"before": "2020-07-02"}})
     rows = best(conn, "IAG")
-    assert rows["2020-06-02"]["adj_close"] == pytest.approx(2.2)       # 1.1 * (2.0/1.0)
+    assert rows["2020-06-02"]["adj_close"] == pytest.approx(2.2)  # 1.1 * (2.0/1.0)
     assert rows["2020-06-02"]["adj_source"] == "ibkr*yahoo" and "reescalado" in rows["2020-06-02"]["note"]
     assert summary["adj_rescaled"] == 1
 

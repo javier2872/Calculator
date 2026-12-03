@@ -1,14 +1,14 @@
 """Bucles de descarga: un valor, par o serie que falla no detiene al resto."""
+
 from __future__ import annotations
 
 import sys
 from datetime import date, timedelta
-from typing import Optional
 
 from .. import config, storage
 
 
-def _instruments(conn, ticker: Optional[str]):
+def _instruments(conn, ticker: str | None):
     if ticker:
         rows = conn.execute("SELECT * FROM instruments WHERE ticker = ?", (ticker,)).fetchall()
         if not rows:
@@ -17,8 +17,7 @@ def _instruments(conn, ticker: Optional[str]):
     return conn.execute("SELECT * FROM instruments ORDER BY ticker").fetchall()
 
 
-def collect(conn, source, years: int, ticker: Optional[str] = None,
-            incremental: bool = False, symbol_for=None) -> dict:
+def collect(conn, source, years: int, ticker: str | None = None, incremental: bool = False, symbol_for=None) -> dict:
     """Descarga datos de `source` y los guarda. Un fallo no detiene al resto."""
     today = date.today()
     summary = {"ok": 0, "error": 0, "skipped": 0, "rows": 0}
@@ -47,7 +46,7 @@ def collect(conn, source, years: int, ticker: Optional[str] = None,
     return summary
 
 
-def _fx_pairs(conn, pair: Optional[str]):
+def _fx_pairs(conn, pair: str | None):
     if pair:
         rows = conn.execute("SELECT * FROM fx_pairs WHERE pair = ?", (pair,)).fetchall()
         if not rows:
@@ -56,8 +55,7 @@ def _fx_pairs(conn, pair: Optional[str]):
     return conn.execute("SELECT * FROM fx_pairs ORDER BY pair").fetchall()
 
 
-def collect_fx(conn, source, years: int, pair: Optional[str] = None,
-               incremental: bool = False) -> dict:
+def collect_fx(conn, source, years: int, pair: str | None = None, incremental: bool = False) -> dict:
     """Igual que `collect`, para divisas. Un par que falla no detiene al resto."""
     today = date.today()
     summary = {"ok": 0, "error": 0, "skipped": 0, "rows": 0}
@@ -85,10 +83,11 @@ def collect_fx(conn, source, years: int, pair: Optional[str] = None,
     return summary
 
 
-def collect_macro(conn, fetcher, code: Optional[str] = None, provider: str = "fred") -> dict:
+def collect_macro(conn, fetcher, code: str | None = None, provider: str = "fred") -> dict:
     """Actualiza las series de un proveedor (fred, metalcharts). `fetcher(provider_id)` -> [(fecha, valor)]."""
     summary = {"ok": 0, "error": 0, "rows": 0}
-    q = "SELECT * FROM macro_series WHERE provider = ?" + (" AND code = ?" if code else "")
+    # Fragmentos SQL fijos; proveedor y código van siempre como parámetros.
+    q = "SELECT * FROM macro_series WHERE provider = ?" + (" AND code = ?" if code else "")  # noqa: S608
     for s in conn.execute(q, (provider, code) if code else (provider,)).fetchall():
         started = storage.utc_now()
         try:

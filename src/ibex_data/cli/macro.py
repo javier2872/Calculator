@@ -1,4 +1,5 @@
 """Comandos macro: tipos de interés, materias primas y calendario de bancos centrales."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -20,8 +21,13 @@ def register(sub) -> dict:
     p = sub.add_parser("import-meetings")
     p.add_argument("--file", required=True)
     sub.add_parser("next-meetings")
-    return {"load-macro": load_macro, "macro-update": macro_update, "import-macro-csv": import_macro_csv,
-            "import-meetings": import_meetings, "next-meetings": next_meetings}
+    return {
+        "load-macro": load_macro,
+        "macro-update": macro_update,
+        "import-macro-csv": import_macro_csv,
+        "import-meetings": import_meetings,
+        "next-meetings": next_meetings,
+    }
 
 
 def load_macro(conn, args):

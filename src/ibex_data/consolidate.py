@@ -10,9 +10,11 @@ Reglas (todas explícitas, ninguna se aplica en silencio):
    `adj_close` de la principal reescalado con el cociente respaldo/principal de la fecha más
    cercana (la anterior; si no hay, la siguiente). Así la serie no salta al mezclar escalas.
 """
+
 from __future__ import annotations
 
 from bisect import bisect_left
+from typing import Any
 
 from . import config, storage
 
@@ -22,19 +24,29 @@ def _valid(row) -> bool:
 
 
 def _rows_by_date(conn, instrument_id: int, source: str) -> dict:
-    return {r["date"]: r for r in conn.execute(
-        """SELECT date, open, high, low, close, adj_close, volume FROM prices_daily
-           WHERE instrument_id = ? AND source = ?""", (instrument_id, source))}
+    return {
+        r["date"]: r
+        for r in conn.execute(
+            """SELECT date, open, high, low, close, adj_close, volume FROM prices_daily
+           WHERE instrument_id = ? AND source = ?""",
+            (instrument_id, source),
+        )
+    }
 
 
-def build_best(conn, ticker: str | None = None, primary: str | None = None,
-               fallback: str | None = None, adj_overrides: dict | None = None) -> dict:
+def build_best(
+    conn,
+    ticker: str | None = None,
+    primary: str | None = None,
+    fallback: str | None = None,
+    adj_overrides: dict | None = None,
+) -> dict:
     primary = primary or config.PRIMARY_SOURCE
     fallback = fallback or config.FALLBACK_SOURCE
     overrides = config.ADJ_CLOSE_OVERRIDES if adj_overrides is None else adj_overrides
-    query = "SELECT id, ticker FROM instruments" + (" WHERE ticker = ?" if ticker else "") + " ORDER BY ticker"
-    summary = {"instruments": 0, "rows": 0, "filled": 0, "skipped_no_trading": 0, "adj_overrides": 0,
-               "adj_rescaled": 0}
+    # Fragmentos SQL fijos; el ticker va siempre como parámetro.
+    query = "SELECT id, ticker FROM instruments" + (" WHERE ticker = ?" if ticker else "") + " ORDER BY ticker"  # noqa: S608
+    summary = {"instruments": 0, "rows": 0, "filled": 0, "skipped_no_trading": 0, "adj_overrides": 0, "adj_rescaled": 0}
     now = storage.utc_now()
     for inst in conn.execute(query, (ticker,) if ticker else ()).fetchall():
         main = _rows_by_date(conn, inst["id"], primary)
@@ -44,11 +56,12 @@ def build_best(conn, ticker: str | None = None, primary: str | None = None,
         if cutoff:
             for d_ in sorted(main):
                 m_, b_ = main[d_], back.get(d_)
-                if (d_ < cutoff and _valid(m_) and m_["adj_close"] and b_ is not None
-                        and b_["adj_close"]):
+                if d_ < cutoff and _valid(m_) and m_["adj_close"] and b_ is not None and b_["adj_close"]:
                     ratio_dates.append(d_)
                     ratios.append(b_["adj_close"] / m_["adj_close"])
         out = []
+        base: Any
+        b: Any
         for date_ in sorted(set(main) | set(back)):
             m, b = main.get(date_), back.get(date_)
             notes = []
@@ -76,13 +89,29 @@ def build_best(conn, ticker: str | None = None, primary: str | None = None,
                     adj, adj_source = adj * ratio, f"{primary}*{fallback}"
                     notes.append(f"adj_close de {primary} reescalado a la escala de {fallback}")
                     summary["adj_rescaled"] += 1
-            out.append((inst["id"], date_, base["open"], base["high"], base["low"], base["close"],
-                        adj, base["volume"], price_source, adj_source, "; ".join(notes) or None, now))
+            out.append(
+                (
+                    inst["id"],
+                    date_,
+                    base["open"],
+                    base["high"],
+                    base["low"],
+                    base["close"],
+                    adj,
+                    base["volume"],
+                    price_source,
+                    adj_source,
+                    "; ".join(notes) or None,
+                    now,
+                )
+            )
         conn.execute("DELETE FROM prices_best WHERE instrument_id = ?", (inst["id"],))
         conn.executemany(
             """INSERT INTO prices_best (instrument_id, date, open, high, low, close, adj_close, volume,
                                         price_source, adj_source, note, built_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", out)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            out,
+        )
         conn.commit()
         summary["instruments"] += 1
         summary["rows"] += len(out)

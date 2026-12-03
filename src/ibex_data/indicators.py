@@ -1,5 +1,6 @@
 """Indicadores técnicos en Python puro (sin pandas). Todos son causales: el valor del día t solo
 usa datos hasta t. Los huecos iniciales (sin datos suficientes) se devuelven como None."""
+
 from __future__ import annotations
 
 
@@ -7,12 +8,12 @@ def ema(values: list, n: int) -> list:
     """Media móvil exponencial con semilla = media simple de los n primeros valores (como TA-Lib).
 
     Admite None al principio (por ejemplo, la línea MACD antes de existir)."""
-    out = [None] * len(values)
+    out: list = [None] * len(values)
     start = next((i for i, v in enumerate(values) if v is not None), None)
     if start is None or start + n > len(values):
         return out
     seed_end = start + n - 1
-    out[seed_end] = sum(values[start:start + n]) / n
+    out[seed_end] = sum(values[start : start + n]) / n
     alpha = 2.0 / (n + 1)
     for i in range(seed_end + 1, len(values)):
         out[i] = alpha * values[i] + (1 - alpha) * out[i - 1]
@@ -30,7 +31,7 @@ def macd(values: list, fast: int = 12, slow: int = 26, signal: int = 9):
 
 def rsi(values: list, n: int = 14) -> list:
     """RSI con suavizado de Wilder. Sin pérdidas -> 100; sin movimiento alguno -> 50."""
-    out = [None] * len(values)
+    out: list = [None] * len(values)
     if len(values) <= n:
         return out
     changes = [values[i] - values[i - 1] for i in range(1, len(values))]

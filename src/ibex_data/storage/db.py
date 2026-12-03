@@ -1,10 +1,10 @@
 """Conexión, creación del esquema y utilidades comunes del almacén SQLite."""
+
 from __future__ import annotations
 
 import sqlite3
 from datetime import date, datetime, timezone
 from importlib import resources
-from typing import Optional
 
 SCHEMA = resources.files(__package__).joinpath("schema.sql").read_text(encoding="utf-8")
 
@@ -21,7 +21,7 @@ def _iso(d) -> str:
     return str(d)
 
 
-def _clean(value: Optional[str]) -> Optional[str]:
+def _clean(value: str | None) -> str | None:
     value = (value or "").strip()
     return value or None
 

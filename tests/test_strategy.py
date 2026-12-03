@@ -6,7 +6,7 @@ D = [f"2026-01-{i:02d}" for i in range(1, 8)]
 
 
 def signals(hist, rsi_values):
-    return [(s["date"], s["signal"]) for s in strategy.generate(D[:len(hist)], hist, rsi_values, P)]
+    return [(s["date"], s["signal"]) for s in strategy.generate(D[: len(hist)], hist, rsi_values, P)]
 
 
 def test_buy_on_cross_up_with_rsi_below_limit():
@@ -14,7 +14,7 @@ def test_buy_on_cross_up_with_rsi_below_limit():
 
 
 def test_no_buy_when_rsi_overbought_or_missing():
-    assert signals([-1, 1], [None, 70]) == []        # 70 no es < 70
+    assert signals([-1, 1], [None, 70]) == []  # 70 no es < 70
     assert signals([-1, 1], [None, 85]) == []
     assert signals([-1, 1], [None, None]) == []
 

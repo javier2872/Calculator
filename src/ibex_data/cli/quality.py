@@ -1,4 +1,5 @@
 """Comandos de calidad: incidencias, revisiones y comparación entre fuentes."""
+
 from __future__ import annotations
 
 from .. import config, storage
@@ -18,33 +19,40 @@ def register(sub) -> dict:
     sub.add_parser("fx-quality")
     p = sub.add_parser("compare-sources")
     p.add_argument("--ticker", required=True)
-    return {"quality": quality, "review-issue": review_issue, "import-reviews": import_reviews,
-            "fx-quality": fx_quality, "compare-sources": compare_sources}
+    return {
+        "quality": quality,
+        "review-issue": review_issue,
+        "import-reviews": import_reviews,
+        "fx-quality": fx_quality,
+        "compare-sources": compare_sources,
+    }
 
 
 def quality(conn, args):
     from .. import quality as checks
 
-    checks.run_checks(conn, config.MAX_ABS_RETURN, config.SOURCE_TOLERANCE,
-                      config.MAX_GAP_BUSINESS_DAYS)
+    checks.run_checks(conn, config.MAX_ABS_RETURN, config.SOURCE_TOLERANCE, config.MAX_GAP_BUSINESS_DAYS)
     if args.all:
         rows = conn.execute(
             """SELECT i.ticker, q.date, q.check_name, q.detail, q.status FROM quality_issues q
-               JOIN instruments i ON i.id = q.instrument_id ORDER BY i.ticker, q.date""").fetchall()
+               JOIN instruments i ON i.id = q.instrument_id ORDER BY i.ticker, q.date"""
+        ).fetchall()
         for r in rows:
             print(f"{r['ticker']:6s} {r['date']} {r['check_name']:20s} [{r['status']}] {r['detail']}")
     else:
         for r in storage.open_issues(conn):
             print(f"{r['ticker']:6s} {r['date']} {r['check_name']:20s} {r['detail']}")
     counts = storage.issue_counts(conn)
-    print(f"Abiertas: {counts.get('open', 0)}  |  revisadas: "
-          f"{sum(n for s, n in counts.items() if s != 'open')}")
+    print(f"Abiertas: {counts.get('open', 0)}  |  revisadas: {sum(n for s, n in counts.items() if s != 'open')}")
 
 
 def review_issue(conn, args):
     n = storage.review_issue(conn, args.ticker, args.date, args.status, args.note, args.check)
-    print(f"{n} incidencias actualizadas" if n else "No hay ninguna incidencia con esos datos "
-          "(ejecuta antes `ibex-data quality`).")
+    print(
+        f"{n} incidencias actualizadas"
+        if n
+        else "No hay ninguna incidencia con esos datos (ejecuta antes `ibex-data quality`)."
+    )
     return 0 if n else 1
 
 
@@ -58,8 +66,7 @@ def import_reviews(conn, args):
 def fx_quality(conn, args):
     from .. import quality as checks
 
-    issues = checks.run_fx_checks(conn, config.FX_MAX_ABS_RETURN,
-                                  config.FX_MAX_GAP_BUSINESS_DAYS)
+    issues = checks.run_fx_checks(conn, config.FX_MAX_ABS_RETURN, config.FX_MAX_GAP_BUSINESS_DAYS)
     for i in issues[:50]:
         print(f"{i.ticker:7s} {i.date} {i.check:18s} {i.detail}")
     print(f"{len(issues)} incidencias (guardadas en fx_quality_issues)")

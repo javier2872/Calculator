@@ -15,14 +15,20 @@ def conn():
 
 
 def row(d, close=10.0, volume=1000, adj=None):
-    return {"date": d, "open": close, "high": close + 1, "low": close - 1,
-            "close": close, "adj_close": adj if adj is not None else close, "volume": volume}
+    return {
+        "date": d,
+        "open": close,
+        "high": close + 1,
+        "low": close - 1,
+        "close": close,
+        "adj_close": adj if adj is not None else close,
+        "volume": volume,
+    }
 
 
 def test_init_creates_tables(conn):
     names = {r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert {"instruments", "index_membership", "prices_daily", "fetch_log",
-            "quality_issues"} <= names
+    assert {"instruments", "index_membership", "prices_daily", "fetch_log", "quality_issues"} <= names
 
 
 def test_upsert_prices_is_idempotent_and_updates(conn):
@@ -50,8 +56,10 @@ def test_last_date(conn):
 
 def test_load_universe_csv(conn, tmp_path):
     p = tmp_path / "u.csv"
-    p.write_text("ticker,ib_symbol,name,isin,exchange,currency\n"
-                 "SAN,SAN,Santander,,BME,EUR\nBBVA,,BBVA,,,\n,,,,,\n", encoding="utf-8")
+    p.write_text(
+        "ticker,ib_symbol,name,isin,exchange,currency\nSAN,SAN,Santander,,BME,EUR\nBBVA,,BBVA,,,\n,,,,,\n",
+        encoding="utf-8",
+    )
     assert storage.load_universe_csv(conn, p, as_of="2026-11-29") == 2
     r = conn.execute("SELECT ib_symbol, currency FROM instruments WHERE ticker='BBVA'").fetchone()
     assert r["ib_symbol"] == "BBVA" and r["currency"] == "EUR"

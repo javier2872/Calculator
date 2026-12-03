@@ -19,8 +19,7 @@ class FakeIB:
         self.calls = []
         self.fail_long = fail_long
 
-    def reqHistoricalData(self, contract, endDateTime, durationStr, barSizeSetting,
-                          whatToShow, useRTH, formatDate):
+    def reqHistoricalData(self, contract, endDateTime, durationStr, barSizeSetting, whatToShow, useRTH, formatDate):
         self.calls.append((whatToShow, endDateTime, durationStr))
         if whatToShow == "ADJUSTED_LAST":
             assert endDateTime == "", "IB rechaza fecha final con ADJUSTED_LAST"

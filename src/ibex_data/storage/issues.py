@@ -1,18 +1,16 @@
 """Revisión de las incidencias de calidad."""
+
 from __future__ import annotations
 
 import csv
 from pathlib import Path
-from typing import Optional
 
 from .db import _clean, utc_now
-
 
 ISSUE_STATUSES = ("open", "real_event", "data_defect", "ignored")
 
 
-def review_issue(conn, ticker: str, date_: str, status: str, note: Optional[str] = None,
-                 check: Optional[str] = None) -> int:
+def review_issue(conn, ticker: str, date_: str, status: str, note: str | None = None, check: str | None = None) -> int:
     """Marca como revisadas las incidencias de `ticker` en `date_` (opcionalmente solo `check`).
 
     Devuelve cuántas filas ha cambiado.
@@ -39,8 +37,9 @@ def load_reviews_csv(conn, csv_path) -> tuple[int, list[str]]:
             ticker, d = _clean(row.get("ticker")), _clean(row.get("date"))
             if not ticker or not d:
                 continue
-            n = review_issue(conn, ticker, d, _clean(row.get("status")) or "open",
-                             _clean(row.get("note")), _clean(row.get("check")))
+            n = review_issue(
+                conn, ticker, d, _clean(row.get("status")) or "open", _clean(row.get("note")), _clean(row.get("check"))
+            )
             if n:
                 applied += n
             else:
@@ -54,9 +53,11 @@ def open_issues(conn):
         SELECT i.ticker, q.date, q.check_name, q.detail, q.source
         FROM quality_issues q JOIN instruments i ON i.id = q.instrument_id
         WHERE q.status = 'open' ORDER BY i.ticker, q.date
-        """).fetchall()
+        """
+    ).fetchall()
 
 
 def issue_counts(conn) -> dict:
-    return {r["status"]: r["n"] for r in conn.execute(
-        "SELECT status, COUNT(*) AS n FROM quality_issues GROUP BY status")}
+    return {
+        r["status"]: r["n"] for r in conn.execute("SELECT status, COUNT(*) AS n FROM quality_issues GROUP BY status")
+    }

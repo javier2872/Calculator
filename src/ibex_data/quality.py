@@ -1,4 +1,5 @@
 """Controles de calidad sobre prices_daily."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -42,8 +43,10 @@ def check_ohlc(rows):
         vals = [r["open"], r["high"], r["low"], r["close"]]
         if any(v is None or v <= 0 for v in vals):
             yield r["date"], "ohlc_invalid", f"valores nulos o no positivos: {vals}"
-        elif r["high"] < max(r["open"], r["close"], r["low"]) - 1e-9 or \
-                r["low"] > min(r["open"], r["close"], r["high"]) + 1e-9:
+        elif (
+            r["high"] < max(r["open"], r["close"], r["low"]) - 1e-9
+            or r["low"] > min(r["open"], r["close"], r["high"]) + 1e-9
+        ):
             yield r["date"], "ohlc_inconsistent", f"O={r['open']} H={r['high']} L={r['low']} C={r['close']}"
 
 
@@ -69,8 +72,11 @@ def check_jumps(rows, max_abs_return: float):
             if abs(raw_ret) > max_abs_return:
                 yield r["date"], "big_jump", f"retorno diario {raw_ret:+.1%}"
             else:
-                yield (r["date"], "adjustment_artifact",
-                       f"el cierre ajustado salta {adj_ret:+.1%} y el cierre sin ajustar {raw_ret:+.1%}")
+                yield (
+                    r["date"],
+                    "adjustment_artifact",
+                    f"el cierre ajustado salta {adj_ret:+.1%} y el cierre sin ajustar {raw_ret:+.1%}",
+                )
         if _positive(raw):
             prev_raw = raw
         if _positive(adj):
@@ -118,9 +124,13 @@ def check_source_mismatch(conn, instrument_id: int, tolerance: float):
 def _store_issues(conn, issues: list[Issue]) -> None:
     """Guarda las incidencias. Las abiertas que ya no se detectan se retiran; las revisadas se conservan."""
     found = {(i.instrument_id, i.date, i.check, i.source) for i in issues}
-    stale = [r["id"] for r in conn.execute(
-        "SELECT id, instrument_id, date, check_name, source FROM quality_issues WHERE status = 'open'")
-        if (r["instrument_id"], r["date"], r["check_name"], r["source"]) not in found]
+    stale = [
+        r["id"]
+        for r in conn.execute(
+            "SELECT id, instrument_id, date, check_name, source FROM quality_issues WHERE status = 'open'"
+        )
+        if (r["instrument_id"], r["date"], r["check_name"], r["source"]) not in found
+    ]
     conn.executemany("DELETE FROM quality_issues WHERE id = ?", [(i,) for i in stale])
     now = storage.utc_now()
     conn.executemany(
@@ -132,18 +142,29 @@ def _store_issues(conn, issues: list[Issue]) -> None:
     conn.commit()
 
 
-def run_checks(conn, max_abs_return: float = 0.25, tolerance: float = 0.005,
-               max_gap_business_days: int = 5, use_calendar: bool = True) -> list[Issue]:
+def run_checks(
+    conn,
+    max_abs_return: float = 0.25,
+    tolerance: float = 0.005,
+    max_gap_business_days: int = 5,
+    use_calendar: bool = True,
+) -> list[Issue]:
     calendar = _calendar() if use_calendar else None
     issues: list[Issue] = []
     for inst in conn.execute("SELECT id, ticker FROM instruments ORDER BY ticker").fetchall():
-        sources = [r["source"] for r in conn.execute(
-            "SELECT DISTINCT source FROM prices_daily WHERE instrument_id = ?", (inst["id"],))]
+        sources = [
+            r["source"]
+            for r in conn.execute("SELECT DISTINCT source FROM prices_daily WHERE instrument_id = ?", (inst["id"],))
+        ]
         for source in sources:
-            rows = [dict(r) for r in conn.execute(
-                """SELECT date, open, high, low, close, adj_close, volume
+            rows = [
+                dict(r)
+                for r in conn.execute(
+                    """SELECT date, open, high, low, close, adj_close, volume
                    FROM prices_daily WHERE instrument_id = ? AND source = ? ORDER BY date""",
-                (inst["id"], source))]
+                    (inst["id"], source),
+                )
+            ]
             found = []
             found += list(check_ohlc(rows))
             found += list(check_jumps(rows, max_abs_return))
@@ -166,13 +187,18 @@ def run_fx_checks(conn, max_abs_return: float = 0.05, max_gap_business_days: int
     """
     issues: list[Issue] = []
     for p in conn.execute("SELECT id, pair FROM fx_pairs ORDER BY pair").fetchall():
-        sources = [r["source"] for r in conn.execute(
-            "SELECT DISTINCT source FROM fx_daily WHERE pair_id = ?", (p["id"],))]
+        sources = [
+            r["source"] for r in conn.execute("SELECT DISTINCT source FROM fx_daily WHERE pair_id = ?", (p["id"],))
+        ]
         for source in sources:
-            rows = [dict(r) for r in conn.execute(
-                """SELECT date, open, high, low, close, close AS adj_close
+            rows = [
+                dict(r)
+                for r in conn.execute(
+                    """SELECT date, open, high, low, close, close AS adj_close
                    FROM fx_daily WHERE pair_id = ? AND source = ? ORDER BY date""",
-                (p["id"], source))]
+                    (p["id"], source),
+                )
+            ]
             found = list(check_ohlc(rows))
             found += list(check_jumps(rows, max_abs_return))
             found += list(check_gaps(rows, None, max_gap_business_days))
@@ -200,7 +226,9 @@ def compare_sources(conn, ticker: str, source_a: str = "ibkr", source_b: str = "
         JOIN instruments i ON i.id = a.instrument_id
         WHERE i.ticker = ? AND a.source = ? AND b.source = ? AND a.close > 0 AND b.close > 0
         ORDER BY a.date
-        """, (ticker, source_a, source_b)).fetchall()
+        """,
+        (ticker, source_a, source_b),
+    ).fetchall()
     by_year: dict[str, list] = {}
     for r in rows:
         by_year.setdefault(r["year"], []).append(r)
@@ -208,10 +236,12 @@ def compare_sources(conn, ticker: str, source_a: str = "ibkr", source_b: str = "
     for year, rs in sorted(by_year.items()):
         diffs = [abs(r["ca"] / r["cb"] - 1) for r in rs]
         ratios = [r["va"] / r["vb"] for r in rs if r["va"] and r["vb"]]
-        out.append({
-            "year": year,
-            "common_sessions": len(rs),
-            "median_close_diff": statistics.median(diffs),
-            "median_volume_ratio": statistics.median(ratios) if ratios else None,
-        })
+        out.append(
+            {
+                "year": year,
+                "common_sessions": len(rs),
+                "median_close_diff": statistics.median(diffs),
+                "median_volume_ratio": statistics.median(ratios) if ratios else None,
+            }
+        )
     return out

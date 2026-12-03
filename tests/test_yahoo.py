@@ -1,4 +1,5 @@
 """Tests de la fuente Yahoo. Las respuestas de `tests/fixtures` son descargas reales de Yahoo Finance."""
+
 import copy
 import json
 from datetime import date
@@ -85,8 +86,12 @@ def test_yahoo_error_does_not_stop_the_rest(conn):
             raise OSError("429")
         return real("yahoo_ntgy_2021-09.json")
 
-    summary = collect(conn, YahooSource(fetch_json=fake_http, pause_seconds=0), years=10,
-                      symbol_for=lambda i: config.yahoo_symbol(i["ticker"]))
+    summary = collect(
+        conn,
+        YahooSource(fetch_json=fake_http, pause_seconds=0),
+        years=10,
+        symbol_for=lambda i: config.yahoo_symbol(i["ticker"]),
+    )
     assert summary["ok"] == 1 and summary["error"] == 1
 
 

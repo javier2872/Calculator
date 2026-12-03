@@ -1,14 +1,15 @@
 """Pares de divisas y sus precios diarios."""
+
 from __future__ import annotations
 
 import csv
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, Optional
 
 from .db import _clean, _iso, utc_now
 
 
-def upsert_fx_pair(conn, pair: str, base: str, quote: str, ib_symbol: Optional[str] = None) -> int:
+def upsert_fx_pair(conn, pair: str, base: str, quote: str, ib_symbol: str | None = None) -> int:
     conn.execute(
         """
         INSERT INTO fx_pairs (pair, base, quote, ib_symbol) VALUES (?, ?, ?, ?)
@@ -28,16 +29,23 @@ def load_fx_pairs_csv(conn, csv_path) -> int:
             pair = _clean(row.get("pair"))
             if not pair:
                 continue
-            upsert_fx_pair(conn, pair, _clean(row.get("base")) or pair[:3],
-                           _clean(row.get("quote")) or pair[3:], _clean(row.get("ib_symbol")))
+            upsert_fx_pair(
+                conn,
+                pair,
+                _clean(row.get("base")) or pair[:3],
+                _clean(row.get("quote")) or pair[3:],
+                _clean(row.get("ib_symbol")),
+            )
             count += 1
     return count
 
 
 def upsert_fx(conn, pair_id: int, rows: Iterable[dict], source: str) -> int:
     now = utc_now()
-    data = [(pair_id, _iso(r["date"]), r.get("open"), r.get("high"), r.get("low"),
-             r.get("close"), source, now) for r in rows]
+    data = [
+        (pair_id, _iso(r["date"]), r.get("open"), r.get("high"), r.get("low"), r.get("close"), source, now)
+        for r in rows
+    ]
     conn.executemany(
         """
         INSERT INTO fx_daily (pair_id, date, open, high, low, close, source, fetched_at)
@@ -52,13 +60,15 @@ def upsert_fx(conn, pair_id: int, rows: Iterable[dict], source: str) -> int:
     return len(data)
 
 
-def last_fx_date(conn, pair_id: int, source: str) -> Optional[str]:
-    return conn.execute("SELECT MAX(date) AS d FROM fx_daily WHERE pair_id = ? AND source = ?",
-                        (pair_id, source)).fetchone()["d"]
+def last_fx_date(conn, pair_id: int, source: str) -> str | None:
+    return conn.execute(
+        "SELECT MAX(date) AS d FROM fx_daily WHERE pair_id = ? AND source = ?", (pair_id, source)
+    ).fetchone()["d"]
 
 
-def log_fx_fetch(conn, pair_id: Optional[int], source: str, started_at: str,
-                 rows: int, status: str, message: str = "") -> None:
+def log_fx_fetch(
+    conn, pair_id: int | None, source: str, started_at: str, rows: int, status: str, message: str = ""
+) -> None:
     conn.execute(
         """INSERT INTO fx_fetch_log (pair_id, source, started_at, finished_at, rows, status, message)
            VALUES (?, ?, ?, ?, ?, ?, ?)""",

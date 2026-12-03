@@ -1,8 +1,10 @@
 """Interactive Brokers (IB Gateway o TWS): acciones y divisas."""
+
 from __future__ import annotations
 
 import time
 from datetime import date, timedelta
+from typing import Any
 
 from .common import _to_date
 
@@ -30,15 +32,22 @@ class IBKRSource:
     name = "ibkr"
     volume_scope = "unknown"  # comprueba si el volumen es solo BME o consolidado
 
-    def __init__(self, host: str, port: int, client_id: int, primary_exchange: str,
-                 pacing_seconds: float = 11, chunk_years: int = 1):
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        client_id: int,
+        primary_exchange: str,
+        pacing_seconds: float = 11,
+        chunk_years: int = 1,
+    ):
         self.host = host
         self.port = port
         self.client_id = client_id
         self.primary_exchange = primary_exchange
         self.pacing_seconds = pacing_seconds
         self.chunk_years = chunk_years
-        self.ib = None
+        self.ib: Any = None
 
     def connect(self) -> None:
         from ib_async import IB  # import tardío: solo hace falta con IB
@@ -73,8 +82,8 @@ class IBKRSource:
         qualified = [c for c in self.ib.qualifyContracts(contract) if c is not None]
         if not qualified:
             raise LookupError(
-                f"IB no reconoce {symbol} en {exchange}. "
-                f"Busca el símbolo correcto con: ibex-data find-symbol <texto>")
+                f"IB no reconoce {symbol} en {exchange}. Busca el símbolo correcto con: ibex-data find-symbol <texto>"
+            )
         return qualified[0]
 
     def search_symbols(self, text: str) -> list[dict]:
@@ -84,12 +93,14 @@ class IBKRSource:
             c = desc.contract
             if c.secType != "STK":
                 continue
-            found.append({
-                "symbol": c.symbol,
-                "primary_exchange": c.primaryExchange,
-                "currency": c.currency,
-                "name": getattr(c, "description", "") or "",
-            })
+            found.append(
+                {
+                    "symbol": c.symbol,
+                    "primary_exchange": c.primaryExchange,
+                    "currency": c.currency,
+                    "name": getattr(c, "description", "") or "",
+                }
+            )
         return found
 
     def _bars(self, contract, end: date, what: str):
@@ -115,8 +126,13 @@ class IBKRSource:
             durations.append("1 Y")
         for duration in durations:
             bars = self.ib.reqHistoricalData(
-                contract, endDateTime="", durationStr=duration, barSizeSetting="1 day",
-                whatToShow="ADJUSTED_LAST", useRTH=True, formatDate=1,
+                contract,
+                endDateTime="",
+                durationStr=duration,
+                barSizeSetting="1 day",
+                whatToShow="ADJUSTED_LAST",
+                useRTH=True,
+                formatDate=1,
             )
             time.sleep(self.pacing_seconds)
             if bars:
@@ -125,8 +141,8 @@ class IBKRSource:
 
     def fetch_daily(self, symbol: str, start: date, end: date) -> list[dict]:
         contract = self._contract(symbol)
-        trades: dict[date, object] = {}
-        adjusted: dict[date, object] = {}
+        trades: dict[date, Any] = {}
+        adjusted: dict[date, Any] = {}
         cursor = end
         while cursor >= start:
             for bar in self._bars(contract, cursor, "TRADES"):
@@ -142,15 +158,17 @@ class IBKRSource:
         for d in sorted(trades):
             bar = trades[d]
             adj = adjusted.get(d)
-            rows.append({
-                "date": d,
-                "open": bar.open,
-                "high": bar.high,
-                "low": bar.low,
-                "close": bar.close,
-                "adj_close": adj.close if adj is not None else None,
-                "volume": int(bar.volume) if bar.volume is not None and bar.volume >= 0 else None,
-            })
+            rows.append(
+                {
+                    "date": d,
+                    "open": bar.open,
+                    "high": bar.high,
+                    "low": bar.low,
+                    "close": bar.close,
+                    "adj_close": adj.close if adj is not None else None,
+                    "volume": int(bar.volume) if bar.volume is not None and bar.volume >= 0 else None,
+                }
+            )
         return rows
 
 
@@ -176,7 +194,7 @@ class IBKRFxSource(IBKRSource):
 
     def fetch_daily(self, pair: str, start: date, end: date) -> list[dict]:
         contract = self._contract(pair)
-        bars: dict[date, object] = {}
+        bars: dict[date, Any] = {}
         cursor = end
         while cursor >= start:
             for bar in self._fx_bars(contract, cursor):
@@ -184,13 +202,19 @@ class IBKRFxSource(IBKRSource):
                 if start <= d <= end:
                     bars[d] = bar
             cursor -= timedelta(days=360 * self.chunk_years)
-        return [{"date": d, "open": b.open, "high": b.high, "low": b.low, "close": b.close}
-                for d, b in sorted(bars.items())]
+        return [
+            {"date": d, "open": b.open, "high": b.high, "low": b.low, "close": b.close} for d, b in sorted(bars.items())
+        ]
 
     def _fx_bars(self, contract, end: date):
         bars = self.ib.reqHistoricalData(
-            contract, endDateTime=end, durationStr=f"{self.chunk_years} Y",
-            barSizeSetting="1 day", whatToShow="MIDPOINT", useRTH=False, formatDate=1,
+            contract,
+            endDateTime=end,
+            durationStr=f"{self.chunk_years} Y",
+            barSizeSetting="1 day",
+            whatToShow="MIDPOINT",
+            useRTH=False,
+            formatDate=1,
         )
         time.sleep(self.pacing_seconds)
         return bars or []

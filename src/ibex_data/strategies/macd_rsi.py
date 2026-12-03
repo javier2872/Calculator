@@ -4,6 +4,7 @@
 - Venta: el MACD cruza a la baja su línea de señal (histograma de >= 0 a < 0).
 - Resto: mantener. Un RSI > 70 o < 30 se guarda como información (rsi_flag), no es señal.
 """
+
 from __future__ import annotations
 
 

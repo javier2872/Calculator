@@ -3,7 +3,7 @@
 Registro de hallazgos, decisiones y próximos pasos, para saber por dónde seguir en cada sesión.
 Las entradas más recientes van arriba dentro de cada sección.
 
-## Estado actual (2026-12-03)
+## Estado actual (2026-12-03, versión 0.3.0)
 
 - Código en GitHub: https://github.com/javier2872/Calculator, rama `main`. Commit inicial `1bb8372` (2026-12-02)
   y commit del 2026-12-03 con series macro, oro, estrategia B y esta bitácora (ver `git log`).
@@ -12,7 +12,11 @@ Las entradas más recientes van arriba dentro de cada sección.
 - `data/*.db` no se sube (está en `.gitignore`); la base de datos vive solo en el PC de Javier.
 - Base de datos: 35 acciones, precios 2016-12 -> 2026-12, 4 cruces del euro y 10 series macro
   (BCE, Fed, Brent, WTI, gas EE. UU. diario, gas Europa mensual, oro desde 2020 vía MetalCharts).
-- **Estrategia B implementada** (`portfolio.py`, comandos `run-strategy-b`, `strategy-b-report`, `strategy-b-now`).
+- **Estructura (0.3.0):** paquetes `cli/` (data, quality, macro, strategies + `main.py` con la tabla de comandos),
+  `sources/` (ibkr, fred, metalcharts, yahoo, csv_files, common), `storage/` (`schema.sql`, db, prices, fx, macro,
+  issues; `storage.<función>` sigue funcionando gracias a `storage/__init__.py`) y `strategies/` (A: macd_rsi,
+  signals, evaluation; B: momentum). Mapa completo en `docs/arquitectura.md`.
+- **Estrategia B implementada** (`strategies/momentum.py`, comandos `run-strategy-b`, `strategy-b-report`, `strategy-b-now`).
   Reproduce la investigación: 13,5 % anual, Sharpe 0,98, caída máx. −16,7 %, Covid −9,4 % (2018-2026).
 - La estrategia A sigue en el código, pero descartada como estrategia principal.
 - Libros de referencia extraídos en `C:\Projectos\libros\trading\extraido` (Kaufman, Liu, Hilpisch, Kissell,
@@ -24,8 +28,11 @@ Las entradas más recientes van arriba dentro de cada sección.
 2. Pedir acceso a `C:\Projectos\Trading\ibex-research` (y a `C:\Projectos\libros\trading\extraido` si hacen falta
    los libros). Trabajar sobre una COPIA de `data/market_data.db` para cualquier análisis.
 3. Desde la nube no hay acceso a IB, FRED, Yahoo ni MetalCharts: las descargas las ejecuta Javier en su PC
-   (`ibex-data update`, `macro-update`...). En la máquina de trabajo hay Python 3 con numpy; pytest se instala con
-   `pip install --user pytest`. La librería de IB no está instalada, por eso fallan 2 tests de `test_sources.py`.
+   (`ibex-data update`, `macro-update`...). Para trabajar: `pip install -e ".[ib,dev]"` (sin `ib_async` fallan 2
+   tests de `test_sources.py`). Antes de cada commit: `ruff check src tests`, `ruff format src tests`, `mypy`,
+   `pytest` (lo mismo ejecuta la CI de GitHub en cada push).
+   Para refactorizar sin cambiar resultados: guardar antes la salida de los comandos (status, quality, A y B) sobre
+   una copia de la base de datos y compararla después (así se hizo en la 0.3.0).
 4. Comandos de la estrategia B: `ibex-data run-strategy-b`, `strategy-b-report`, `strategy-b-now`.
 5. Norma de trabajo: antes de cambiar cualquier archivo del proyecto, explicar a Javier qué se cambia y esperar su ok.
 
@@ -37,7 +44,8 @@ Las entradas más recientes van arriba dentro de cada sección.
   dentro). Rankings: 10 valores a partes iguales, rebalanceo a fin de mes.
 - Elección con 2018-2021 y validación con 2022-2026. Sharpe deflactado de Bailey y López de Prado (2014), con
   N = número total de estrategias probadas, para separar ventaja real de suerte.
-- Los scripts de investigación eran temporales (no están en el repo): con estas reglas se pueden rehacer.
+- Scripts de investigación en `research/` (necesitan numpy; ver `research/README.md`). Resumen de resultados en
+  `docs/investigacion.md`.
 
 ## Historial de sesiones
 
@@ -47,8 +55,10 @@ Las entradas más recientes van arriba dentro de cada sección.
   Brent, WTI, gas Henry Hub y gas Europa (FRED) y el oro (nuevo proveedor `metalcharts` en `sources.py`/`cli.py`;
   MetalCharts solo devuelve el oro desde 2020: los años anteriores dan 404).
 - 2026-12-03 · Volumen frente a materias primas y divisas. Laboratorio de 25 estrategias + 15 de los libros
-  (Kaufman, Elder, Liu, Hilpisch). Implementada la estrategia B (`portfolio.py`, 3 comandos, 2 tablas, 8 tests).
-  Subido a GitHub.
+  (Kaufman, Elder, Liu, Hilpisch). Implementada la estrategia B (3 comandos, 2 tablas, 8 tests). Subido a GitHub
+  (`4a11470`). Después, refactor 0.3.0: paquetes cli/sources/storage/strategies, ruff + mypy + pre-commit + CI,
+  docs/ y research/. Comprobado que 19 comandos y 20 tablas dan resultados idénticos. Sin cambios de seguridad
+  (bloque propuesto y no aprobado: IB en solo lectura, descargas restringidas, validación de entradas).
 
 ## Resultados
 
@@ -109,8 +119,8 @@ Sesgo de supervivencia sin corregir (solo los 35 valores actuales del índice).
 
 ## Pendientes y avisos
 
-- `README.md` sigue teniendo al final una sección "Mas info" que parece texto de una conversación pegado por error
-  (habla del zip, 52 tests, cinco ficheros); está desactualizada. Pendiente de quitar si Javier lo aprueba.
+- Propuesta de seguridad pendiente (no aprobada aún): conectar IB con `readonly=True`, descargas solo HTTPS a
+  dominios permitidos con límite de tamaño y reintentos, validación de entradas de la CLI, escrituras en transacciones.
 - Sin verificar en real: código de bolsa de IB (`IB_PRIMARY_EXCHANGE = "BM"`), símbolos de IB, si el volumen
   es solo BME o consolidado, permisos de EUR/CNH, ids de FRED.
 - El oro solo tiene datos desde 2020 (MetalCharts); el gas europeo es mensual (FRED) y se usa con 1 mes de retraso.

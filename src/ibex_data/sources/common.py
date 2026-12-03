@@ -1,4 +1,5 @@
 """Utilidades comunes de las fuentes de datos."""
+
 from __future__ import annotations
 
 from datetime import date, datetime

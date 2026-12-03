@@ -1,10 +1,12 @@
 """Instrumentos, composición del índice, precios diarios y registro de descargas."""
+
 from __future__ import annotations
 
 import csv
+import sqlite3
+from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
-from typing import Iterable, Optional
 
 from .db import _clean, _iso, utc_now
 
@@ -12,9 +14,9 @@ from .db import _clean, _iso, utc_now
 def upsert_instrument(
     conn: sqlite3.Connection,
     ticker: str,
-    ib_symbol: Optional[str] = None,
-    isin: Optional[str] = None,
-    name: Optional[str] = None,
+    ib_symbol: str | None = None,
+    isin: str | None = None,
+    name: str | None = None,
     exchange: str = "BME",
     currency: str = "EUR",
 ) -> int:
@@ -35,8 +37,9 @@ def upsert_instrument(
     return conn.execute("SELECT id FROM instruments WHERE ticker = ?", (ticker,)).fetchone()["id"]
 
 
-def set_membership(conn, index_name: str, instrument_id: int, start_date: str,
-                   end_date: Optional[str] = None, source: str = "manual") -> None:
+def set_membership(
+    conn, index_name: str, instrument_id: int, start_date: str, end_date: str | None = None, source: str = "manual"
+) -> None:
     conn.execute(
         """
         INSERT OR IGNORE INTO index_membership
@@ -48,13 +51,21 @@ def set_membership(conn, index_name: str, instrument_id: int, start_date: str,
     conn.commit()
 
 
-def upsert_prices(conn, instrument_id: int, rows: Iterable[dict], source: str,
-                  volume_scope: str = "unknown") -> int:
+def upsert_prices(conn, instrument_id: int, rows: Iterable[dict], source: str, volume_scope: str = "unknown") -> int:
     now = utc_now()
     data = [
         (
-            instrument_id, _iso(r["date"]), r.get("open"), r.get("high"), r.get("low"),
-            r.get("close"), r.get("adj_close"), r.get("volume"), volume_scope, source, now,
+            instrument_id,
+            _iso(r["date"]),
+            r.get("open"),
+            r.get("high"),
+            r.get("low"),
+            r.get("close"),
+            r.get("adj_close"),
+            r.get("volume"),
+            volume_scope,
+            source,
+            now,
         )
         for r in rows
     ]
@@ -76,7 +87,7 @@ def upsert_prices(conn, instrument_id: int, rows: Iterable[dict], source: str,
     return len(data)
 
 
-def last_date(conn, instrument_id: int, source: str) -> Optional[str]:
+def last_date(conn, instrument_id: int, source: str) -> str | None:
     row = conn.execute(
         "SELECT MAX(date) AS d FROM prices_daily WHERE instrument_id = ? AND source = ?",
         (instrument_id, source),
@@ -84,8 +95,9 @@ def last_date(conn, instrument_id: int, source: str) -> Optional[str]:
     return row["d"]
 
 
-def log_fetch(conn, instrument_id: Optional[int], source: str, started_at: str,
-              rows: int, status: str, message: str = "") -> None:
+def log_fetch(
+    conn, instrument_id: int | None, source: str, started_at: str, rows: int, status: str, message: str = ""
+) -> None:
     conn.execute(
         """
         INSERT INTO fetch_log
@@ -97,8 +109,7 @@ def log_fetch(conn, instrument_id: Optional[int], source: str, started_at: str,
     conn.commit()
 
 
-def load_universe_csv(conn, csv_path, index_name: str = "IBEX35",
-                      as_of: Optional[str] = None) -> int:
+def load_universe_csv(conn, csv_path, index_name: str = "IBEX35", as_of: str | None = None) -> int:
     """Carga el universo desde CSV. La composición histórica se importa aparte."""
     as_of = as_of or date.today().isoformat()
     count = 0

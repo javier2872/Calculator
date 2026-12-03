@@ -1,4 +1,5 @@
 """Formato común de los informes de la línea de comandos."""
+
 from __future__ import annotations
 
 

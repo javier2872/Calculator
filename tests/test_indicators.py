@@ -4,9 +4,9 @@ from ibex_data.indicators import ema, macd, rsi
 
 
 def test_ema_seed_is_simple_average_and_constant_series_stays_constant():
-    assert ema([1, 2, 3, 4, 5], 3) == [None, None, 2.0, 3.0, 4.0]       # semilla 2; luego 2/(3+1)=0.5
+    assert ema([1, 2, 3, 4, 5], 3) == [None, None, 2.0, 3.0, 4.0]  # semilla 2; luego 2/(3+1)=0.5
     assert ema([5.0] * 10, 4)[3:] == [5.0] * 7
-    assert ema([1, 2], 3) == [None, None]                                 # no hay datos suficientes
+    assert ema([1, 2], 3) == [None, None]  # no hay datos suficientes
 
 
 def test_ema_accepts_leading_none():
@@ -39,7 +39,7 @@ def test_macd_of_constant_is_zero_and_of_rising_series_positive():
     assert line[25] == pytest.approx(0) and hist[-1] == pytest.approx(0)
     line, sig, hist = macd([100 + i for i in range(80)])
     assert line[-1] > 0
-    assert line[24] is None and sig[32] is None and sig[33] is not None   # 26 + 9 - 2 = índice 33
+    assert line[24] is None and sig[32] is None and sig[33] is not None  # 26 + 9 - 2 = índice 33
     assert hist[33] == pytest.approx(line[33] - sig[33])
 
 

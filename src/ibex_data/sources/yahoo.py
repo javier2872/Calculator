@@ -1,4 +1,5 @@
 """Yahoo Finance: segunda fuente, solo para contrastar los datos de IB."""
+
 from __future__ import annotations
 
 import time
@@ -31,15 +32,17 @@ def parse_yahoo_chart(payload: dict) -> list[dict]:
         if close is None:  # Yahoo incluye días sin datos con valores nulos
             continue
         volume = at(quote.get("volume"), i)
-        rows.append({
-            "date": datetime.fromtimestamp(ts, timezone.utc).date(),
-            "open": at(quote.get("open"), i),
-            "high": at(quote.get("high"), i),
-            "low": at(quote.get("low"), i),
-            "close": close,
-            "adj_close": at(adj, i),
-            "volume": int(volume) if volume is not None else None,
-        })
+        rows.append(
+            {
+                "date": datetime.fromtimestamp(ts, timezone.utc).date(),
+                "open": at(quote.get("open"), i),
+                "high": at(quote.get("high"), i),
+                "low": at(quote.get("low"), i),
+                "close": close,
+                "adj_close": at(adj, i),
+                "volume": int(volume) if volume is not None else None,
+            }
+        )
     return rows
 
 
@@ -47,7 +50,7 @@ def _http_get_json(url: str, timeout: int = 30) -> dict:
     import json
     from urllib.request import Request, urlopen
 
-    req = Request(url, headers={"User-Agent": "Mozilla/5.0 (ibex-data research script)"})
+    req = Request(url, headers={"User-Agent": "Mozilla/5.0 (ibex-data research script)"})  # noqa: S310 - URL fija de Yahoo
     with urlopen(req, timeout=timeout) as resp:  # noqa: S310 - URL fija de Yahoo
         return json.loads(resp.read().decode("utf-8"))
 
@@ -61,8 +64,10 @@ class YahooSource:
 
     name = "yahoo"
     volume_scope = "unknown"
-    URL = ("https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-           "?period1={p1}&period2={p2}&interval=1d&events=history&includeAdjustedClose=true")
+    URL = (
+        "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+        "?period1={p1}&period2={p2}&interval=1d&events=history&includeAdjustedClose=true"
+    )
 
     def __init__(self, fetch_json=None, pause_seconds: float = 1.5):
         self._fetch_json = fetch_json or _http_get_json
