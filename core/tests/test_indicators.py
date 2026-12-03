@@ -1,6 +1,6 @@
 import pytest
 
-from ibex_data.indicators import ema, macd, rsi
+from trading_core.indicators import ema, macd, rsi
 
 
 def test_ema_seed_is_simple_average_and_constant_series_stays_constant():

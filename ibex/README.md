@@ -22,12 +22,11 @@ ibex/   (dentro del repositorio Calculator)
 ├── research/                   Scripts con los que se compararon las estrategias (no forman parte del paquete)
 ├── src/ibex_data/
 │   ├── cli/                    Comandos de terminal, uno por tema: data, quality, macro, strategies
-│   ├── sources/                De dónde vienen los datos: ibkr, fred, metalcharts, yahoo, csv_files
+│   ├── sources/                De dónde vienen los datos (IB, FRED, MetalCharts y CSV desde trading_core; Yahoo propia)
 │   ├── storage/                Base de datos SQLite: schema.sql y funciones por tema (precios, fx, macro, incidencias)
 │   ├── strategies/             Estrategia A (macd_rsi, signals, evaluation) y estrategia B (momentum)
 │   ├── consolidate.py          Serie única `prices_best` a partir de IB y Yahoo
 │   ├── quality.py              Detecta datos sospechosos (saltos, huecos, volumen 0...)
-│   ├── indicators.py           EMA, MACD, RSI y media móvil, en Python puro
 │   └── config.py               Ajustes: rutas, puerto de IB, umbrales, parámetros de las estrategias
 └── tests/                      Pruebas automáticas
 ```
@@ -55,7 +54,7 @@ Requisitos: Python 3.10 o superior.
 cd Calculator/ibex                     # carpeta del proyecto dentro del repositorio
 python -m venv .venv                      # entorno aislado (una sola vez)
 source .venv/bin/activate                 # Windows: .venv\Scripts\activate
-pip install -e ".[ib,calendar,dev]"       # instala el proyecto y sus extras
+pip install -e ../core -e ".[ib,calendar,dev]"   # paquete común (core/) y el proyecto con sus extras
 
 pytest                                    # opcional: comprueba que todo funciona
 ```
@@ -218,7 +217,7 @@ Ingresos por divisa de cada empresa → estrategia v1 que solo registra señales
 ## Desarrollo
 
 ```powershell
-pip install -e ".[ib,dev]"        # proyecto + herramientas de desarrollo
+pip install -e ../core -e ".[ib,dev]"   # paquete común + proyecto + herramientas de desarrollo
 pre-commit install                # comprobaciones automáticas antes de cada commit (una sola vez)
 pytest --cov                      # tests con cobertura
 ruff check src tests              # estilo y errores típicos

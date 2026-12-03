@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con
 [versionado semántico](https://semver.org/lang/es/).
 
+## [0.4.0] - 2026-12-03
+
+### Cambiado
+- El proyecto vive en la carpeta `ibex/` del repositorio Calculator (antes en la raíz), con su historial.
+- Código común movido al paquete compartido `trading_core` (carpeta `core/`): indicadores, conexión SQLite,
+  fuentes de IB, FRED, MetalCharts y CSV, descargas HTTP y métricas de backtest. `ibex_data.sources` y
+  `ibex_data.storage` siguen ofreciendo las mismas funciones. Salidas de 19 comandos y 20 tablas idénticas.
+- Depende de `trading-core`: se instala con `pip install -e core -e "ibex[ib,dev]"` desde la raíz del repositorio.
+
 ## [0.3.0] - 2026-12-03
 
 ### Cambiado

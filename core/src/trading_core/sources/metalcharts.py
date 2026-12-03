@@ -7,6 +7,10 @@ import time
 from datetime import date
 
 from .common import _to_date
+from .http import get_text
+
+FIRST_YEAR = 2016  # primer año que se descarga por defecto
+PAUSE_SECONDS = 1.0  # pausa entre años, para no saturar el servicio
 
 
 def parse_metalcharts_csv(text: str) -> list[tuple]:
@@ -28,14 +32,6 @@ def parse_metalcharts_csv(text: str) -> list[tuple]:
     return rows
 
 
-def _http_get_text(url: str, timeout: int = 30) -> str:
-    from urllib.request import Request, urlopen
-
-    req = Request(url, headers={"User-Agent": "ibex-data/0.1"})  # noqa: S310 - URL fija de MetalCharts
-    with urlopen(req, timeout=timeout) as resp:  # noqa: S310 - URL fija de MetalCharts
-        return resp.read().decode("utf-8")
-
-
 def fetch_metalcharts(
     provider_id: str,
     first_year: int | None = None,
@@ -49,12 +45,10 @@ def fetch_metalcharts(
     """
     from urllib.error import HTTPError
 
-    from .. import config
-
-    first_year = config.METALCHARTS_FIRST_YEAR if first_year is None else first_year
+    first_year = FIRST_YEAR if first_year is None else first_year
     last_year = date.today().year if last_year is None else last_year
-    pause = config.METALCHARTS_PAUSE_SECONDS if pause_seconds is None else pause_seconds
-    get = get or _http_get_text
+    pause = PAUSE_SECONDS if pause_seconds is None else pause_seconds
+    get = get or get_text
     rows = []
     for year in range(first_year, last_year + 1):
         url = f"https://metalcharts.org/data/{provider_id}-daily-{year}.csv"

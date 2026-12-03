@@ -10,7 +10,7 @@ de datos y necesitan `numpy` (`pip install -e ".[research]"`).
 | `comparar.py` | Momentum, media 200, baja volatilidad, RSI(2) frente a comprar y mantener | `python research/comparar.py copia.db` |
 | `indicadores.py` | Ichimoku, Bollinger y Supertrend | `python research/indicadores.py copia.db` |
 | `divisas.py` | Divisas: correlación, poder predictivo y filtros sobre el momentum | `python research/divisas.py copia.db` |
-| `relaciones.py` | Materias primas y divisas frente a las 35 acciones; modelo walk-forward | `python research/relaciones.py copia.db src` |
+| `relaciones.py` | Materias primas y divisas frente a las 35 acciones; modelo walk-forward | `python research/relaciones.py copia.db src` (necesita `trading_core` instalado) |
 | `laboratorio.py` | Laboratorio de 25 estrategias con Sharpe deflactado; volumen frente a materias y divisas | `python research/laboratorio.py copia.db` |
 | `libros.py` | 15 estrategias de los libros (Kaufman, Elder, Liu, Hilpisch) junto a las 25 anteriores | `python research/libros.py copia.db` |
 

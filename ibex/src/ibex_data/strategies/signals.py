@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 from bisect import bisect_right
 
-from .. import config, indicators, storage
+from trading_core import indicators
+
+from .. import config, storage
 from . import macd_rsi as strategy
 
 

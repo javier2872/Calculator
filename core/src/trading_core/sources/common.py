@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 
-def _to_date(value) -> date:
+def to_date(value) -> date:
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
@@ -17,3 +17,6 @@ def _to_date(value) -> date:
         except ValueError:
             continue
     raise ValueError(f"Fecha no reconocida: {value!r}")
+
+
+_to_date = to_date  # nombre anterior, se mantiene por compatibilidad

@@ -3,7 +3,7 @@
 Registro de hallazgos, decisiones y próximos pasos, para saber por dónde seguir en cada sesión.
 Las entradas más recientes van arriba dentro de cada sección.
 
-## Estado actual (2026-12-03, versión 0.3.0)
+## Estado actual (2026-12-03, versión 0.4.0)
 
 - Código en GitHub: https://github.com/javier2872/Calculator, rama `main`. Commit inicial `1bb8372` (2026-12-02)
   y commit del 2026-12-03 con series macro, oro, estrategia B y esta bitácora (ver `git log`).
@@ -13,10 +13,10 @@ Las entradas más recientes van arriba dentro de cada sección.
 - `data/*.db` no se sube (está en `.gitignore`); la base de datos vive solo en el PC de Javier.
 - Base de datos: 35 acciones, precios 2016-12 -> 2026-12, 4 cruces del euro y 10 series macro
   (BCE, Fed, Brent, WTI, gas EE. UU. diario, gas Europa mensual, oro desde 2020 vía MetalCharts).
-- **Estructura (0.3.0):** paquetes `cli/` (data, quality, macro, strategies + `main.py` con la tabla de comandos),
-  `sources/` (ibkr, fred, metalcharts, yahoo, csv_files, common), `storage/` (`schema.sql`, db, prices, fx, macro,
+- **Estructura (0.4.0):** paquetes `cli/` (data, quality, macro, strategies + `main.py` con la tabla de comandos),
+  `sources/` (yahoo propia; IB, FRED, MetalCharts, CSV vienen de `trading_core`, carpeta `../core`), `storage/` (`schema.sql`, db, prices, fx, macro,
   issues; `storage.<función>` sigue funcionando gracias a `storage/__init__.py`) y `strategies/` (A: macd_rsi,
-  signals, evaluation; B: momentum). Mapa completo en `docs/arquitectura.md`.
+  signals, evaluation; B: momentum). Indicadores y métricas de backtest en `trading_core`. Mapa en `docs/arquitectura.md`.
 - **Estrategia B implementada** (`strategies/momentum.py`, comandos `run-strategy-b`, `strategy-b-report`, `strategy-b-now`).
   Reproduce la investigación: 13,5 % anual, Sharpe 0,98, caída máx. −16,7 %, Covid −9,4 % (2018-2026).
 - La estrategia A sigue en el código, pero descartada como estrategia principal.
@@ -29,7 +29,7 @@ Las entradas más recientes van arriba dentro de cada sección.
 2. Pedir acceso a `C:\Projectos\Trading\ibex-research` (y a `C:\Projectos\libros\trading\extraido` si hacen falta
    los libros). Trabajar sobre una COPIA de `data/market_data.db` para cualquier análisis.
 3. Desde la nube no hay acceso a IB, FRED, Yahoo ni MetalCharts: las descargas las ejecuta Javier en su PC
-   (`ibex-data update`, `macro-update`...). Para trabajar: `pip install -e ".[ib,dev]"` (sin `ib_async` fallan 2
+   (`ibex-data update`, `macro-update`...). Para trabajar (desde la raíz del repo): `pip install -e core -e "ibex[ib,dev]"` (sin `ib_async` fallan 2
    tests de `test_sources.py`). Antes de cada commit: `ruff check src tests`, `ruff format src tests`, `mypy`,
    `pytest` (lo mismo ejecuta la CI de GitHub en cada push).
    Para refactorizar sin cambiar resultados: guardar antes la salida de los comandos (status, quality, A y B) sobre
@@ -58,7 +58,8 @@ Las entradas más recientes van arriba dentro de cada sección.
 - 2026-12-03 · Volumen frente a materias primas y divisas. Laboratorio de 25 estrategias + 15 de los libros
   (Kaufman, Elder, Liu, Hilpisch). Implementada la estrategia B (3 comandos, 2 tablas, 8 tests). Subido a GitHub
   (`4a11470`). Después, refactor 0.3.0: paquetes cli/sources/storage/strategies, ruff + mypy + pre-commit + CI,
-  docs/ y research/. Comprobado que 19 comandos y 20 tablas dan resultados idénticos. Sin cambios de seguridad
+  docs/ y research/. Comprobado que 19 comandos y 20 tablas dan resultados idénticos. Versión 0.4.0: proyecto en
+  `ibex/` y código común en `trading_core` (`core/`); de nuevo salidas idénticas. Sin cambios de seguridad
   (bloque propuesto y no aprobado: IB en solo lectura, descargas restringidas, validación de entradas).
 
 ## Resultados

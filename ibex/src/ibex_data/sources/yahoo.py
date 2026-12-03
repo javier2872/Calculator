@@ -5,6 +5,8 @@ from __future__ import annotations
 import time
 from datetime import date, datetime, timezone
 
+from trading_core.sources.http import get_json
+
 
 def parse_yahoo_chart(payload: dict) -> list[dict]:
     """Interpreta la respuesta JSON del endpoint de gráficos de Yahoo Finance.
@@ -47,12 +49,7 @@ def parse_yahoo_chart(payload: dict) -> list[dict]:
 
 
 def _http_get_json(url: str, timeout: int = 30) -> dict:
-    import json
-    from urllib.request import Request, urlopen
-
-    req = Request(url, headers={"User-Agent": "Mozilla/5.0 (ibex-data research script)"})  # noqa: S310 - URL fija de Yahoo
-    with urlopen(req, timeout=timeout) as resp:  # noqa: S310 - URL fija de Yahoo
-        return json.loads(resp.read().decode("utf-8"))
+    return get_json(url, "Mozilla/5.0 (ibex-data research script)", timeout)
 
 
 class YahooSource:

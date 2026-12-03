@@ -4,6 +4,8 @@
 
 ## Proyectos
 
+- `core/` · trading_core, código compartido (indicadores, SQLite, fuentes, métricas). Un cambio aquí obliga a pasar
+  los tests de todos los proyectos.
 - `ibex/` · ibex-research: ver `ibex/CLAUDE.md`.
 
 ## Normas comunes
@@ -18,4 +20,4 @@
 ## Historial
 
 - 2026-12-03 · El repositorio pasa a tener varios proyectos: ibex-research se mueve a `ibex/` (con `git mv`, mismo
-  historial). Antes estaba en la raíz.
+  historial). Antes estaba en la raíz. Después, el código común pasa a `core/` (paquete `trading_core`).

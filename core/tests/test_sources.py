@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from types import SimpleNamespace
 
-from ibex_data.sources import IBKRSource, adjusted_duration
+from trading_core.sources import IBKRSource, adjusted_duration
 
 TODAY = date(2026, 12, 1)
 

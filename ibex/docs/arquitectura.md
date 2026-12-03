@@ -10,8 +10,9 @@ MetalCharts ─────────┤   (descarga)  (SQLite)  └─ consol
 CSV ─────────────────┘                                                                        portfolio_*
 ```
 
-1. **`sources/`** descarga y normaliza: `ibkr` (acciones y divisas), `yahoo` (contraste), `fred` (tipos, petróleo,
-   gas), `metalcharts` (oro) y `csv_files` (importación manual). `common` tiene las utilidades compartidas.
+1. **`sources/`** descarga y normaliza. IB (acciones y divisas), FRED (tipos, petróleo, gas), MetalCharts (oro) y
+   CSV vienen del paquete compartido `trading_core.sources` (carpeta `core/` del repositorio); `yahoo` (contraste)
+   es propia del Ibex. `ibex_data.sources` las reúne todas.
 2. **`storage/`** guarda todo en `data/market_data.db`. El esquema está en `schema.sql`; las funciones se agrupan en
    `db` (conexión), `prices`, `fx`, `macro` e `issues`. `storage/__init__.py` las reúne, así que el resto del código
    usa `storage.<función>`.
@@ -22,6 +23,12 @@ CSV ─────────────────┘                      
    - Estrategia B (principal): `momentum` (selección mensual, filtro del Ibex, control de volatilidad, backtest).
 6. **`cli/`** expone todo como comandos `ibex-data …`. Cada archivo (`data`, `quality`, `macro`, `strategies`)
    registra sus comandos con `register(sub)` y devuelve sus funciones; `main.py` solo crea el parser y despacha.
+
+## Código compartido
+
+`trading_core` (carpeta `core/`) contiene lo que usan también otros proyectos del repositorio: `indicators`
+(EMA, MACD, RSI, media móvil), `db` (conexión SQLite y utilidades), `sources` (IB, FRED, MetalCharts, CSV, HTTP)
+y `backtest` (rentabilidad, Sharpe, caída máxima, Sharpe deflactado).
 
 ## Principios
 

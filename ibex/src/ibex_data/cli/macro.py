@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from functools import partial
 
 from .. import config, storage
 from ..sources import fetch_fred, fetch_metalcharts, load_macro_csv
@@ -36,7 +37,10 @@ def load_macro(conn, args):
 
 def macro_update(conn, args):
     summary = collect_macro(conn, fetch_fred, args.code)
-    extra = collect_macro(conn, fetch_metalcharts, args.code, provider="metalcharts")
+    gold = partial(
+        fetch_metalcharts, first_year=config.METALCHARTS_FIRST_YEAR, pause_seconds=config.METALCHARTS_PAUSE_SECONDS
+    )
+    extra = collect_macro(conn, gold, args.code, provider="metalcharts")
     summary = {k: summary[k] + extra[k] for k in summary}
     print(summary)
     return 1 if summary["error"] else 0

@@ -17,7 +17,7 @@ classifiers = [
     "Operating System :: OS Independent",
     "Topic :: Office/Business :: Financial :: Investment",
 ]
-dependencies = []   # el núcleo solo usa la biblioteca estándar
+dependencies = ["trading-core"]   # paquete común del repositorio (carpeta core/); el resto, biblioteca estándar
 
 [project.optional-dependencies]
 ib = ["ib_async"]
@@ -70,10 +70,10 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S108"]   # assert y rutas temporales son normales en tests
+"tests/**" = ["S101", "S108", "S311"]   # assert, rutas temporales y azar simulado son normales en tests
 
 [tool.ruff.lint.isort]
-known-first-party = ["ibex_data"]
+known-first-party = ["ibex_data", "trading_core"]
 
 # ------------------------------------------------------------------ tipos
 [tool.mypy]

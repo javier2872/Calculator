@@ -3,35 +3,15 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timezone
 from importlib import resources
 
+from trading_core.db import clean as _clean
+from trading_core.db import connect, utc_now
+from trading_core.db import iso_date as _iso
+
+__all__ = ["SCHEMA", "_clean", "_iso", "connect", "init_db", "utc_now"]
+
 SCHEMA = resources.files(__package__).joinpath("schema.sql").read_text(encoding="utf-8")
-
-
-def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _iso(d) -> str:
-    if isinstance(d, datetime):
-        return d.date().isoformat()
-    if isinstance(d, date):
-        return d.isoformat()
-    return str(d)
-
-
-def _clean(value: str | None) -> str | None:
-    value = (value or "").strip()
-    return value or None
-
-
-def connect(path) -> sqlite3.Connection:
-    conn = sqlite3.connect(str(path))
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
-    return conn
 
 
 def _migrate(conn: sqlite3.Connection) -> None:

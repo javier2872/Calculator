@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import statistics
 
+from trading_core import backtest
+
 from .. import config
 from .formatting import _pct
 
@@ -122,14 +124,14 @@ def _print_report_b(portfolio, res, cfg: dict, start: str) -> None:
     print(f"Periodo: {dates[t0]} -> {dates[-1]}. Costes {config.COST_PER_SIDE:.2%} por lado.\n")
     print(f"{'':24}{'Anual':>8}{'Sharpe':>8}{'Caída máx':>11}{'Covid':>8}{'Invertido':>11}")
     for label, r, expo in (("Estrategia B", res.ret, res.exposure), ("Comprar y mantener", bh, None)):
-        s = portfolio.stats(r[t0:])
-        covid = portfolio.window_return(dates, r, "2020-02-19", "2020-03-16")
+        s = backtest.stats(r[t0:])
+        covid = backtest.window_return(dates, r, "2020-02-19", "2020-03-16")
         inv = f"{sum(expo[t0:]) / len(expo[t0:]):>11.0%}" if expo else f"{'100%':>11}"
         print(f"{label:24}{_pct(s['cagr'])}{s['sharpe'] or 0:8.2f}{_pct(s['mdd'], 11)}{_pct(covid)}{inv}")
     print("\nPor año:")
     for y in sorted({d[:4] for d in dates[t0:]}):
-        b = portfolio.window_return(dates, res.ret, f"{y}-01-01", f"{y}-12-31")
-        h = portfolio.window_return(dates, bh, f"{y}-01-01", f"{y}-12-31")
+        b = backtest.window_return(dates, res.ret, f"{y}-01-01", f"{y}-12-31")
+        h = backtest.window_return(dates, bh, f"{y}-01-01", f"{y}-12-31")
         print(f"  {y}  estrategia {b:7.1%}   comprar y mantener {h:7.1%}")
     cash = [d for d in res.targets if d >= start and not res.filter_on[dates.index(d)]]
     print(f"\nMeses en liquidez por el filtro del Ibex: {len(cash)} de {sum(1 for d in res.targets if d >= start)}")

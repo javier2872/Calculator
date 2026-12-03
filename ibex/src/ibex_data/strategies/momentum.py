@@ -18,8 +18,9 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
+from trading_core.indicators import sma
+
 from .. import config, storage
-from ..indicators import sma
 
 DAYS_YEAR = 252
 
@@ -150,32 +151,6 @@ def buy_and_hold(m: Market, cost: float | None = None) -> list:
         alive = [k for k in range(K) if t >= m.first[k]]
         weights.append({k: 1 / len(alive) for k in alive} if alive else {})
     return portfolio_returns(m, weights, cost)[0]
-
-
-def stats(rets: list) -> dict:
-    if len(rets) < 2:
-        return {"cagr": None, "sharpe": None, "mdd": None, "total": None}
-    v, peak, mdd = 1.0, 1.0, 0.0
-    for r in rets:
-        v *= 1 + r
-        peak = max(peak, v)
-        mdd = min(mdd, v / peak - 1)
-    mu = sum(rets) / len(rets)
-    sd = math.sqrt(sum((x - mu) ** 2 for x in rets) / len(rets))
-    return {
-        "cagr": v ** (DAYS_YEAR / len(rets)) - 1,
-        "sharpe": mu / sd * math.sqrt(DAYS_YEAR) if sd else None,
-        "mdd": mdd,
-        "total": v - 1,
-    }
-
-
-def window_return(dates: list, rets: list, start: str, end: str) -> float:
-    v = 1.0
-    for d, r in zip(dates, rets):
-        if start <= d <= end:
-            v *= 1 + r
-    return v - 1
 
 
 def save(conn, res: Result, name: str, version: str) -> dict:

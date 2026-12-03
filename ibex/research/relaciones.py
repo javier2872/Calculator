@@ -3,7 +3,7 @@ Parte 1: correlaciones. Parte 2: modelo mensual entrenado solo con el pasado (wa
 import sqlite3, sys, math, statistics
 import numpy as np
 sys.path.insert(0, sys.argv[2])
-from ibex_data import indicators
+from trading_core import indicators
 c = sqlite3.connect(sys.argv[1]); c.row_factory = sqlite3.Row
 COST = 0.001
 inst = c.execute("SELECT id, ticker FROM instruments ORDER BY ticker").fetchall()

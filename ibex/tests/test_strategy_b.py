@@ -5,6 +5,7 @@ import pytest
 
 from ibex_data import storage
 from ibex_data.strategies import momentum as portfolio
+from trading_core.backtest import stats
 
 P = {
     "lookback": 252,
@@ -115,7 +116,7 @@ def test_costs_charged_on_buy_and_sell():
 
 
 def test_stats_and_save_roundtrip():
-    s = portfolio.stats([0.01, -0.02, 0.01])
+    s = stats([0.01, -0.02, 0.01])
     assert s["mdd"] == pytest.approx(-0.02)
     c = storage.connect(":memory:")
     storage.init_db(c)

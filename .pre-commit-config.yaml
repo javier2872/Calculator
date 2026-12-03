@@ -19,9 +19,15 @@ repos:
       - id: ruff-format
   - repo: local
     hooks:
+      - id: mypy-core
+        name: mypy (core)
+        entry: mypy --config-file core/pyproject.toml core/src/trading_core
+        language: system
+        files: ^core/src/
+        pass_filenames: false
       - id: mypy-ibex
         name: mypy (ibex)
         entry: mypy --config-file ibex/pyproject.toml ibex/src/ibex_data
         language: system
-        files: ^ibex/src/
+        files: ^(ibex|core)/src/
         pass_filenames: false
