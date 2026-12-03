@@ -1,0 +1,87 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forex-data"
+dynamic = ["version"]
+description = "Divisas del G10: precios, tipos de interés e inflación, y laboratorio de estrategias con backtest"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Javier Piña Lancho" }]
+keywords = ["forex", "g10", "carry", "momentum", "backtesting", "interactive-brokers", "fred"]
+classifiers = [
+    "Private :: Do Not Upload",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Operating System :: OS Independent",
+    "Topic :: Office/Business :: Financial :: Investment",
+]
+dependencies = ["trading-core"]   # paquete común del repositorio (carpeta core/); el resto, biblioteca estándar
+
+[project.optional-dependencies]
+ib = ["ib_async"]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.10", "pre-commit>=3"]
+research = ["numpy>=1.26"]   # solo para los scripts de research/
+
+[project.scripts]
+forex-data = "forex_data.cli:main"
+
+[project.urls]
+Repository = "https://github.com/javier2872/Calculator"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "forex_data.__version__" }
+
+[tool.setuptools.package-data]
+forex_data = ["py.typed", "storage/schema.sql"]
+
+# ------------------------------------------------------------------ pruebas
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.coverage.run]
+source = ["forex_data"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if __name__ == .__main__.:"]
+
+# ------------------------------------------------------------------ estilo
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["research"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "S"]
+ignore = [
+    "B905",   # zip(strict=...) cambiaría el comportamiento con series de distinta longitud
+    "E741",   # nombres l/h/c de mínimos, máximos y cierres: habituales en finanzas
+    "SIM108", # ternarios forzados restan legibilidad en cálculos
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S108", "S311"]   # assert, rutas temporales y azar simulado son normales en tests
+
+[tool.ruff.lint.isort]
+known-first-party = ["forex_data", "trading_core"]
+
+# ------------------------------------------------------------------ tipos
+[tool.mypy]
+python_version = "3.10"
+files = ["src/forex_data"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["ib_async.*", "numpy.*", "pandas.*", "pandas_market_calendars.*"]
+follow_imports = "skip"

@@ -1,0 +1,405 @@
+"""Catálogo de estrategias de divisas, con parámetros estándar de la literatura (no se ajustan a los datos).
+
+Cada estrategia devuelve pesos decididos al cierre de cada día:
+- tipo "pairs": un peso por par (+ largo, − corto), cada par con 1/N del capital;
+- tipo "currencies": un peso por moneda (suman 0: largas las elegidas, cortas las contrarias), rebalanceo mensual.
+Fuentes: Kaufman (tendencia, osciladores), Hilpisch (medias 42/252, reversión), Moskowitz-Ooi-Pedersen
+(momentum absoluto), Connors (RSI(2)), Menkhoff et al. y Lustig et al. (momentum y carry entre monedas), PPP (valor).
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from trading_core.indicators import macd, rsi, sma
+
+from ..market import FxMarket
+from .engine import currency_costs, currency_returns, pair_returns, simulate, vol_scale
+
+
+@dataclass
+class Strategy:
+    name: str
+    family: str
+    kind: str  # "pairs" | "currencies"
+    build: Callable[[FxMarket], dict[str, list[float]]]
+
+
+# ------------------------------------------------------------------ utilidades
+def _roll(series: list[float], n: int, fn) -> list:
+    return [fn(series[t - n + 1 : t + 1]) if t >= n - 1 else None for t in range(len(series))]
+
+
+def _std(w: list[float]) -> float:
+    mu = sum(w) / len(w)
+    return math.sqrt(sum((x - mu) ** 2 for x in w) / len(w))
+
+
+def _month_ends(dates: list[str]) -> list[bool]:
+    return [t < len(dates) - 1 and dates[t][:7] != dates[t + 1][:7] for t in range(len(dates))]
+
+
+def _week_ends(dates: list[str]) -> list[bool]:
+    from datetime import date
+
+    wk = [date.fromisoformat(d).isocalendar()[1] for d in dates]
+    return [t < len(dates) - 1 and wk[t] != wk[t + 1] for t in range(len(dates))]
+
+
+def _state(n: int, long_in, long_out, short_in, short_out) -> list[float]:
+    """Posición +1/0/−1: entra con *_in(t), sale con *_out(t)."""
+    pos, out = 0, []
+    for t in range(n):
+        if (pos == 1 and long_out(t)) or (pos == -1 and short_out(t)):
+            pos = 0
+        if pos == 0:
+            pos = 1 if long_in(t) else (-1 if short_in(t) else 0)
+        out.append(float(pos))
+    return out
+
+
+def _sign(x) -> float:
+    return 0.0 if x is None or x == 0 else (1.0 if x > 0 else -1.0)
+
+
+def _per_pair(fn: Callable[[list[float], list[str]], list[float]]) -> Callable[[FxMarket], dict]:
+    def build(m: FxMarket) -> dict[str, list[float]]:
+        n = len(m.pairs) or 1
+        return {p: [x / n for x in fn(m.close[p], m.dates)] for p in m.pairs}
+
+    return build
+
+
+def _hold_monthly(dates: list[str], raw: list[float]) -> list[float]:
+    me, cur, out = _month_ends(dates), 0.0, []
+    for t, x in enumerate(raw):
+        if me[t]:
+            cur = x
+        out.append(cur)
+    return out
+
+
+# ------------------------------------------------------------------ tendencia por par
+def trend_sma(c, d):
+    s = sma(c, 200)
+    return [_sign(c[t] - s[t]) if s[t] is not None else 0.0 for t in range(len(c))]
+
+
+def trend_cross(fast: int, slow: int):
+    def f(c, d):
+        a, b = sma(c, fast), sma(c, slow)
+        return [_sign(a[t] - b[t]) if b[t] is not None else 0.0 for t in range(len(c))]
+
+    return f
+
+
+def trend_donchian(c, d):
+    hi55, lo55, hi20, lo20 = _roll(c, 55, max), _roll(c, 55, min), _roll(c, 20, max), _roll(c, 20, min)
+
+    def prev(a, t):
+        return a[t - 1] if t >= 1 and a[t - 1] is not None else None
+
+    def gt(x, y):
+        return y is not None and x > y
+
+    def lt(x, y):
+        return y is not None and x < y
+
+    n = len(c)
+    return _state(
+        n,
+        lambda t: gt(c[t], prev(hi55, t)),
+        lambda t: lt(c[t], prev(lo20, t)),
+        lambda t: lt(c[t], prev(lo55, t)),
+        lambda t: gt(c[t], prev(hi20, t)),
+    )
+
+
+def trend_macd(c, d):
+    _, _, hist = macd(c, 12, 26, 9)
+    return [_sign(h) for h in hist]
+
+
+def trend_tsmom(n: int):
+    def f(c, d):
+        raw = [_sign(c[t] / c[t - n] - 1) if t >= n else 0.0 for t in range(len(c))]
+        return _hold_monthly(d, raw)
+
+    return f
+
+
+def trend_supertrend(c, d):
+    """Supertrend (10, 3) con ATR aproximado por el cambio absoluto de los cierres."""
+    tr = [0.0] + [abs(c[t] - c[t - 1]) for t in range(1, len(c))]
+    atr = sma(tr, 10)
+    out, fu, fl, trend = [], None, None, 1
+    for t in range(len(c)):
+        if atr[t] is None:
+            out.append(0.0)
+            continue
+        bu, bl = c[t] + 3 * atr[t], c[t] - 3 * atr[t]
+        pfu, pfl = fu, fl
+        fu = bu if pfu is None or bu < pfu or c[t - 1] > pfu else pfu
+        fl = bl if pfl is None or bl > pfl or c[t - 1] < pfl else pfl
+        if pfu is not None and pfl is not None:
+            if trend == -1 and c[t] > pfu:
+                trend = 1
+            elif trend == 1 and c[t] < pfl:
+                trend = -1
+        out.append(float(trend))
+    return out
+
+
+def trend_kama(c, d, n: int = 10):
+    fs, ss = 2 / 3, 2 / 31
+    k = [None] * len(c)
+    for t in range(n, len(c)):
+        if k[t - 1] is None:
+            k[t] = c[t]
+            continue
+        ch = abs(c[t] - c[t - n])
+        vol = sum(abs(c[i] - c[i - 1]) for i in range(t - n + 1, t + 1))
+        sc = ((ch / vol if vol else 0) * (fs - ss) + ss) ** 2
+        k[t] = k[t - 1] + sc * (c[t] - k[t - 1])
+
+    def up(t):
+        return k[t] is not None and k[t - 1] is not None and k[t] > k[t - 1] * 1.0002
+
+    def dn(t):
+        return k[t] is not None and k[t - 1] is not None and k[t] < k[t - 1] * 0.9998
+
+    return _state(len(c), up, dn, dn, up)
+
+
+def trend_ichimoku(c, d):
+    def mid(n):
+        hi, lo = _roll(c, n, max), _roll(c, n, min)
+        return [(a + b) / 2 if a is not None and b is not None else None for a, b in zip(hi, lo)]
+
+    ten, kij, b52 = mid(9), mid(26), mid(52)
+    spa = [(a + b) / 2 if a is not None and b is not None else None for a, b in zip(ten, kij)]
+
+    def cloud(t):
+        if t < 26 or spa[t - 26] is None or b52[t - 26] is None:
+            return None
+        return max(spa[t - 26], b52[t - 26]), min(spa[t - 26], b52[t - 26])
+
+    def li(t):
+        cl = cloud(t)
+        return cl is not None and c[t] > cl[0] and ten[t] > kij[t]
+
+    def lo(t):
+        cl = cloud(t)
+        return cl is not None and (c[t] < cl[1] or ten[t] < kij[t])
+
+    def si(t):
+        cl = cloud(t)
+        return cl is not None and c[t] < cl[1] and ten[t] < kij[t]
+
+    def so(t):
+        cl = cloud(t)
+        return cl is not None and (c[t] > cl[0] or ten[t] > kij[t])
+
+    return _state(len(c), li, lo, si, so)
+
+
+# ------------------------------------------------------------------ reversión y osciladores por par
+def rev_rsi14(c, d):
+    r = rsi(c, 14)
+    return _state(
+        len(c),
+        lambda t: r[t] is not None and r[t] < 30,
+        lambda t: r[t] is not None and r[t] > 50,
+        lambda t: r[t] is not None and r[t] > 70,
+        lambda t: r[t] is not None and r[t] < 50,
+    )
+
+
+def rev_connors(c, d):
+    r, s200, s5 = rsi(c, 2), sma(c, 200), sma(c, 5)
+
+    def ok(t):
+        return r[t] is not None and s200[t] is not None and s5[t] is not None
+
+    return _state(
+        len(c),
+        lambda t: ok(t) and r[t] < 10 and c[t] > s200[t],
+        lambda t: ok(t) and c[t] > s5[t],
+        lambda t: ok(t) and r[t] > 90 and c[t] < s200[t],
+        lambda t: ok(t) and c[t] < s5[t],
+    )
+
+
+def rev_bollinger(c, d):
+    m, sd = sma(c, 20), _roll(c, 20, _std)
+
+    def ok(t):
+        return m[t] is not None
+
+    return _state(
+        len(c),
+        lambda t: ok(t) and c[t] < m[t] - 2 * sd[t],
+        lambda t: ok(t) and c[t] > m[t],
+        lambda t: ok(t) and c[t] > m[t] + 2 * sd[t],
+        lambda t: ok(t) and c[t] < m[t],
+    )
+
+
+def rev_stochastic(c, d):
+    hi, lo = _roll(c, 14, max), _roll(c, 14, min)
+    k: list = [
+        100 * (c[t] - lo[t]) / (hi[t] - lo[t]) if hi[t] is not None and hi[t] > lo[t] else None for t in range(len(c))
+    ]
+    return _state(
+        len(c),
+        lambda t: k[t] is not None and k[t] < 20,
+        lambda t: k[t] is not None and k[t] > 50,
+        lambda t: k[t] is not None and k[t] > 80,
+        lambda t: k[t] is not None and k[t] < 50,
+    )
+
+
+def rev_hilpisch(c, d):
+    m = sma(c, 25)
+
+    def ok(t):
+        return m[t] is not None
+
+    return _state(
+        len(c),
+        lambda t: ok(t) and c[t] < m[t] * 0.99,
+        lambda t: ok(t) and c[t] > m[t],
+        lambda t: ok(t) and c[t] > m[t] * 1.01,
+        lambda t: ok(t) and c[t] < m[t],
+    )
+
+
+def rev_weekly(c, d):
+    we, cur, out = _week_ends(d), 0.0, []
+    for t in range(len(c)):
+        if we[t] and t >= 5:
+            cur = -_sign(c[t] / c[t - 5] - 1)
+        out.append(cur)
+    return out
+
+
+# ------------------------------------------------------------------ rankings entre monedas
+def _ranking(score_fn: Callable[[FxMarket, int], dict[str, float]], contrarian: bool = False):
+    """Cada fin de mes: larga en el tercio con mayor puntuación y corta en el tercio con menor (pesos ±0,5 en total)."""
+
+    def build(m: FxMarket) -> dict[str, list[float]]:
+        me = _month_ends(m.dates)
+        w = {c: [0.0] * len(m.dates) for c in m.currencies}
+        cur: dict[str, float] = {}
+        for t in range(len(m.dates)):
+            if me[t]:
+                sc = {c: v for c, v in score_fn(m, t).items() if v is not None and math.isfinite(v)}
+                cur = {}
+                if len(sc) >= 3:
+                    k = max(1, len(sc) // 3)
+                    order = sorted(sc, key=lambda c: sc[c], reverse=not contrarian)
+                    for c in order[:k]:
+                        cur[c] = 0.5 / k
+                    for c in order[-k:]:
+                        cur[c] = -0.5 / k
+            for c, x in cur.items():
+                w[c][t] = x
+        return w
+
+    return build
+
+
+def score_momentum(lookback: int, skip: int):
+    def f(m: FxMarket, t: int):
+        if t < lookback:
+            return {}
+        return {c: m.value[c][t - skip] / m.value[c][t - lookback] - 1 for c in m.currencies}
+
+    return f
+
+
+def score_carry(m: FxMarket, t: int):
+    return {c: (m.rate[c][t] if m.rate.get(c) else None) for c in m.currencies}
+
+
+def score_carry_momentum(m: FxMarket, t: int):
+    car, mom = score_carry(m, t), score_momentum(252, 21)(m, t)
+    ok = [c for c in m.currencies if car.get(c) is not None and c in mom]
+    if len(ok) < 3:
+        return {}
+    rc = {c: i for i, c in enumerate(sorted(ok, key=lambda c: car[c]))}
+    rm = {c: i for i, c in enumerate(sorted(ok, key=lambda c: mom[c]))}
+    return {c: rc[c] + rm[c] for c in ok}
+
+
+def score_value(m: FxMarket, t: int, years: int = 5):
+    """Valor (paridad del poder adquisitivo): moneda barata si su tipo de cambio real está por debajo de su media
+    de `years` años. Larga las baratas (puntuación alta = más barata)."""
+    n = 252 * years
+    if t < n:
+        return {}
+    ca: list = m.cpi.get(m.anchor) or []
+    out = {}
+    for c in m.currencies:
+        cc: list = m.cpi.get(c) or []
+        if not cc or not ca:
+            continue
+        window = range(t - n + 1, t + 1)
+        if not all(cc[i] and ca[i] for i in window):
+            continue
+        logs = [math.log(m.value[c][i] * cc[i] / ca[i]) for i in window]
+        out[c] = sum(logs) / len(logs) - logs[-1]
+    return out
+
+
+def _carry_vol_target(m: FxMarket) -> dict[str, list[float]]:
+    base = _ranking(score_carry)(m)
+    rets, _ = simulate(base, currency_returns(m), currency_costs(m))
+    sc = vol_scale(rets)
+    return {c: [w[t] * sc[t] for t in range(len(w))] for c, w in base.items()}
+
+
+CATALOG: list[Strategy] = [
+    Strategy("Media 200", "Tendencia", "pairs", _per_pair(trend_sma)),
+    Strategy("Cruce de medias 50/200", "Tendencia", "pairs", _per_pair(trend_cross(50, 200))),
+    Strategy("Hilpisch: cruce de medias 42/252", "Tendencia", "pairs", _per_pair(trend_cross(42, 252))),
+    Strategy("Donchian/Tortugas 55/20", "Tendencia", "pairs", _per_pair(trend_donchian)),
+    Strategy("MACD 12/26/9", "Tendencia", "pairs", _per_pair(trend_macd)),
+    Strategy("Supertrend (10,3)", "Tendencia", "pairs", _per_pair(trend_supertrend)),
+    Strategy("KAMA 10 (Kaufman)", "Tendencia", "pairs", _per_pair(trend_kama)),
+    Strategy("Ichimoku", "Tendencia", "pairs", _per_pair(trend_ichimoku)),
+    Strategy("Momentum absoluto 12 meses (Moskowitz)", "Tendencia", "pairs", _per_pair(trend_tsmom(252))),
+    Strategy("Momentum absoluto 3 meses", "Tendencia", "pairs", _per_pair(trend_tsmom(63))),
+    Strategy("Momentum absoluto 1 mes", "Tendencia", "pairs", _per_pair(trend_tsmom(21))),
+    Strategy("RSI 14 (30/70)", "Reversión", "pairs", _per_pair(rev_rsi14)),
+    Strategy("Connors RSI(2) con media 200", "Reversión", "pairs", _per_pair(rev_connors)),
+    Strategy("Bollinger 20,2", "Reversión", "pairs", _per_pair(rev_bollinger)),
+    Strategy("Estocástico 14 (20/80)", "Reversión", "pairs", _per_pair(rev_stochastic)),
+    Strategy("Hilpisch: 1 % lejos de la media 25", "Reversión", "pairs", _per_pair(rev_hilpisch)),
+    Strategy("Contrario semanal", "Reversión", "pairs", _per_pair(rev_weekly)),
+    Strategy("Momentum entre monedas 12-1", "Monedas", "currencies", _ranking(score_momentum(252, 21))),
+    Strategy("Momentum entre monedas 3 meses", "Monedas", "currencies", _ranking(score_momentum(63, 0))),
+    Strategy(
+        "Reversión entre monedas 1 mes", "Monedas", "currencies", _ranking(score_momentum(21, 0), contrarian=True)
+    ),
+    Strategy("Carry (tipos altos frente a bajos)", "Carry", "currencies", _ranking(score_carry)),
+    Strategy("Carry + momentum", "Carry", "currencies", _ranking(score_carry_momentum)),
+    Strategy("Carry con control de volatilidad 10 %", "Carry", "currencies", _carry_vol_target),
+    Strategy("Valor (paridad del poder adquisitivo, 5 años)", "Valor", "currencies", _ranking(score_value)),
+]
+
+
+def run(strategy: Strategy, m: FxMarket, cost_mult: float = 1.0) -> tuple[dict, list[float], list[float]]:
+    """Devuelve (pesos, rentabilidad diaria neta, inversión bruta diaria)."""
+    w = strategy.build(m)
+    if strategy.kind == "pairs":
+        rets, costs = pair_returns(m), m.cost
+    else:
+        rets, costs = currency_returns(m), currency_costs(m)
+    r, g = simulate(w, rets, costs, cost_mult)
+    return w, r, g
+
+
+__all__ = ["CATALOG", "Strategy", "run"]

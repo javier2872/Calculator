@@ -6,6 +6,7 @@ Repositorio con los proyectos de investigación de mercados de Javier Piña Lanc
 |---|---|---|
 | [`core/`](core/README.md) | **trading_core** | Código compartido: indicadores, SQLite, fuentes de datos (IB, FRED, MetalCharts, CSV) y métricas de backtest |
 | [`ibex/`](ibex/README.md) | **ibex-research** (`ibex-data`) | Datos del Ibex 35, cruces del euro y macro; estrategias A (MACD + RSI) y B (momentum + filtro del Ibex + control de volatilidad) |
+| [`forex/`](forex/README.md) | **forex-research** (`forex-data`) | Divisas del G10: precios, tipos de interés e inflación; laboratorio de 24 estrategias (tendencia, reversión, momentum, carry, valor) |
 
 Cada proyecto es un paquete Python independiente, con sus tests, documentación, scripts de investigación y bitácora
 (`CLAUDE.md`). La CI de GitHub (`.github/workflows/ci.yml`) comprueba cada proyecto en Windows y Linux.
@@ -17,7 +18,7 @@ git clone https://github.com/javier2872/Calculator.git
 cd Calculator
 python -m venv .venv
 .venv\Scripts\activate             # Linux/macOS: source .venv/bin/activate
-pip install -e core -e "ibex[ib,dev]"
+pip install -e core -e "ibex[ib,dev]" -e "forex[ib,dev]"
 pre-commit install
 ```
 

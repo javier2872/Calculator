@@ -31,3 +31,9 @@ repos:
         language: system
         files: ^(ibex|core)/src/
         pass_filenames: false
+      - id: mypy-forex
+        name: mypy (forex)
+        entry: mypy --config-file forex/pyproject.toml forex/src/forex_data
+        language: system
+        files: ^(forex|core)/src/
+        pass_filenames: false
