@@ -2,7 +2,7 @@
 
 Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUDE.md`.
 
-## Estado actual (2026-12-04, versión 0.2.0)
+## Estado actual (2026-12-04, versión 0.3.0)
 
 - Proyecto creado en `forex/` del repo Calculator; usa `trading_core` (`../core`).
 - **Datos completos desde el 2026-12-04** en `data/fx_data.db` (PC de Javier):
@@ -12,9 +12,10 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 - Por la regla de antigüedad de `config.py`, la estrategia de valor solo usa USD, EUR, CHF, NOK y SEK en los
   periodos recientes (JPY desde finales de 2021). Detalle en `docs/investigacion.md`.
 
-- **Laboratorio G10 (2026-12-04): ninguna estrategia supera el listón de la suerte.** Catálogo versión 2 con 34
-  estrategias (24 + 10 de velas): listón 0,73; la mejor, carry por pares, Sharpe 0,52 (27 %). Detalle en
-  "Historial de sesiones".
+- **Laboratorio G10 (2026-12-04): ninguna estrategia supera el listón de la suerte.** Catálogo versión 3 con 38
+  estrategias (24 + 10 de velas + 4 de libros): listón 0,73; la mejor, carry por pares, Sharpe 0,52 (26 %).
+  Con 5.000 € desde enero de 2018 (sin apalancar, con costes): carry por pares 6.201 €, carry GARCH 6.311 €.
+  Detalle en "Historial de sesiones".
 
 ### Pendientes (en orden)
 
@@ -54,6 +55,21 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   - Que Qstick y momentum de cuerpos pierdan tanto apunta a que en divisas las velas funcionan al revés
     (reversión). NO se puede probar invirtiéndolas con estos mismos datos (sería ajustar a lo ya visto):
     hipótesis para comprobar en otro mercado (Ibex) o con datos nuevos.
+- 2026-12-04 · Hipótesis de las velas al revés probada en el Ibex (prueba independiente; reglas fijadas antes en
+  `research/velas_ibex_reglas.md`, script `research/velas_ibex.py`): **rechazada**. Con costes, Qstick invertido
+  Sharpe −1,35 y momentum de cuerpos invertido −0,54, negativos antes y después de 2022. Sin costes, en el Ibex
+  el sentido clásico sale algo mejor que el invertido (lo contrario que en divisas). Las velas se descartan.
+  Javier prefiere centrarse en forex, no en el Ibex.
+- 2026-12-04 · Libros que faltaban (versión 0.3.0, catálogo 3). *Quantitative Finance* es matemática de
+  derivados sin reglas aplicables; de Liu y Kissell se probaron 4 estrategias con las reglas de los libros:
+  - Carry con control de volatilidad GARCH (Kissell): Sharpe 0,37 (0,17 antes de 2022 y 0,52 después), 2,6 %
+    anual, caída −13,0 %. No mejora el control de volatilidad simple (0,42).
+  - Pairs trading con cointegración (Liu; AUD/NZD, NOK/SEK, EUR/CHF, CAD/NOK, AUD/CAD; z ±2 entrada, ±1 salida):
+    Sharpe 0,17, pero casi no opera: las parejas solo están cointegradas en el último año entre el 3 % y el 17 %
+    del tiempo; 18 operaciones en 9 años. Inconcluso.
+  - Cruce de medias 3/20: Sharpe 0,03. Momentum entre monedas de 6 meses: −0,40.
+  - 5.000 € desde enero de 2018 hasta diciembre de 2026: carry GARCH 6.311 €, carry por pares 6.201 €, pairs
+    trading 5.023 €, cruce 3/20 5.008 €, momentum 6 meses 4.449 €.
 
 ## Decisiones
 
@@ -66,16 +82,15 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Próximos pasos
 
-Hecho el 2026-12-04: datos del G10, laboratorio, prueba de la libra y velas (nada supera el listón). Opciones:
+Hecho el 2026-12-04: datos del G10, laboratorio, libra, velas (también en el Ibex) y libros. Nada supera el
+listón. Opciones:
 
 1. Carry como único candidato razonable: rentabilidad baja sin apalancamiento y sin significación estadística.
    Para darle valor haría falta más historia (FRED tiene tipos desde los años 90; IB solo da 10 años de precios).
 2. Combinar carry de divisas con la estrategia B del Ibex como diversificación (comprobar la correlación).
 3. Aparcar forex y seguir con el Ibex.
-4. Comprobar en el Ibex (mercado distinto, prueba independiente) si las velas funcionan al revés que su lectura
-   clásica, como sugieren Qstick y momentum de cuerpos en divisas. Reglas fijadas antes de mirar.
-5. Leer los libros aún no usados (*Algorithmic Trading Methods*, *Quantitative Finance*,
-   *Quantitative Trading Strategies*) en busca de estrategias concretas.
+4. Pairs trading con más señales: la regla del libro (cointegración en el último año) casi nunca se cumple en
+   divisas. Una versión nueva (p. ej., ventana más larga) sería otra prueba y subiría el listón.
 
 ## Pendientes y avisos
 

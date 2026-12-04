@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## [0.3.0] - 2026-12-04
+
+### Añadido
+- `strategies/statarb.py`: pairs trading con cointegración (Liu, *Quantitative Trading Strategies*, cap. 8),
+  con regresión y prueba de Engle-Granger sobre el último año (sin mirar al futuro), y previsión de volatilidad
+  GARCH(1,1) (Kissell, *Algorithmic Trading Methods*) reestimada cada año con datos pasados.
+- Catálogo versión 3: 4 estrategias de los libros (38 en total): pairs trading de AUD/NZD, NOK/SEK, EUR/CHF,
+  CAD/NOK y AUD/CAD; momentum entre monedas de 6 meses; cruce de medias 3/20; carry con control de volatilidad
+  GARCH.
+- `research/velas_ibex.py` y sus reglas: prueba de la hipótesis de las velas al revés en el Ibex.
+
 ## [0.2.0] - 2026-12-04
 
 ### Añadido

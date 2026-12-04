@@ -5,9 +5,11 @@ Cada estrategia devuelve pesos decididos al cierre de cada día:
 - tipo "currencies": un peso por moneda (suman 0: largas las elegidas, cortas las contrarias), rebalanceo mensual.
 Fuentes: Kaufman (tendencia, osciladores), Hilpisch (medias 42/252, reversión), Moskowitz-Ooi-Pedersen
 (momentum absoluto), Connors (RSI(2)), Menkhoff et al. y Lustig et al. (momentum y carry entre monedas), PPP (valor),
-Kaufman cap. 3 (patrones de velas, ver `candles.py`).
+Kaufman cap. 3 (patrones de velas, ver `candles.py`), Liu (*Quantitative Trading Strategies*: pairs trading,
+momentum de 6 meses, cruce 3/20) y Kissell (*Algorithmic Trading Methods*: GARCH), ver `statarb.py`.
 
-Versión del catálogo: 2 (2026-12-04). La 1 tenía las 24 primeras; la 2 añade 10 de velas y velas + carry.
+Versión del catálogo: 3 (2026-12-04). La 1 tenía las 24 primeras; la 2 añade 10 de velas y velas + carry;
+la 3 añade 4 de los libros de Liu y Kissell.
 """
 
 from __future__ import annotations
@@ -18,8 +20,10 @@ from dataclasses import dataclass
 
 from trading_core.indicators import macd, rsi, sma
 
+from .. import config
 from ..market import FxMarket
 from . import candles as cd
+from . import statarb
 from .engine import currency_costs, currency_returns, pair_returns, simulate, vol_scale
 
 
@@ -434,6 +438,31 @@ def carry_filtered(indicator):
     return f
 
 
+# ------------------------------------------------------------------ libros de Liu y Kissell (catálogo 3)
+# Parejas con vínculo económico, elegidas antes de mirar resultados: vecinos (AUD/NZD, NOK/SEK), refugio europeo
+# (EUR/CHF) y materias primas (CAD/NOK por el petróleo, AUD/CAD).
+PAIRS_TRADING = [("AUD", "NZD"), ("NOK", "SEK"), ("EUR", "CHF"), ("CAD", "NOK"), ("AUD", "CAD")]
+
+
+def _pairs_trading(m: FxMarket) -> dict[str, list[float]]:
+    """Pairs trading con cointegración: cada pareja con 1/5 del capital (repartido entre las dos monedas)."""
+    w = {c: [0.0] * len(m.dates) for c in m.currencies}
+    pairs = [(a, b) for a, b in PAIRS_TRADING if a in m.value and b in m.value]
+    for a, b in pairs:
+        wa, wb = statarb.pair_positions(m.value[a], m.value[b])
+        for t in range(len(m.dates)):
+            w[a][t] += wa[t] / len(pairs)
+            w[b][t] += wb[t] / len(pairs)
+    return w
+
+
+def _carry_garch_target(m: FxMarket) -> dict[str, list[float]]:
+    base = _ranking(score_carry)(m)
+    rets, _ = simulate(base, currency_returns(m), currency_costs(m))
+    sc = statarb.garch_scale(rets, m.dates, config.VOL_TARGET, config.MAX_LEVERAGE)
+    return {c: [w[t] * sc[t] for t in range(len(w))] for c, w in base.items()}
+
+
 def _carry_vol_target(m: FxMarket) -> dict[str, list[float]]:
     base = _ranking(score_carry)(m)
     rets, _ = simulate(base, currency_returns(m), currency_costs(m))
@@ -489,6 +518,11 @@ CATALOG: list[Strategy] = [
         "pairs",
         _per_pair_ohlc(carry_filtered(cd.body_momentum)),
     ),
+    # versión 3 del catálogo (2026-12-04): Liu y Kissell
+    Strategy("Pairs trading con cointegración (Liu)", "Libros", "currencies", _pairs_trading),
+    Strategy("Momentum entre monedas 6 meses (Liu)", "Libros", "currencies", _ranking(score_momentum(126, 0))),
+    Strategy("Cruce de medias 3/20 (Liu)", "Libros", "pairs", _per_pair(trend_cross(3, 20))),
+    Strategy("Carry con control de volatilidad GARCH (Kissell)", "Libros", "currencies", _carry_garch_target),
 ]
 
 
