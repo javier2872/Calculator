@@ -5,22 +5,19 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 ## Estado actual (2026-12-04, versión 0.1.1)
 
 - Proyecto creado en `forex/` del repo Calculator; usa `trading_core` (`../core`).
-- Código completo y probado (tests con datos simulados y prueba de integración con los cruces del euro del Ibex),
-  pero **la base de datos del G10 aún no existe**: Javier tiene que ejecutar en su PC `load-reference`,
-  `macro-update` (FRED) y `fx-backfill` (IB).
-- 2026-12-04: Javier ejecutó `init-db`, `load-reference` y `macro-update`. Los 10 tipos `IR3TIB01xxM156N`
-  funcionan. La inflación `CPALTT01...` daba 404: sustituida (ver CHANGELOG 0.1.1). Hay que repetir
-  `load-reference` y `macro-update`. Los precios de IB (`fx-backfill`) aún no están descargados.
-- Inflación de GBP, JPY, CAD, AUD y NZD congelada en 2025 en FRED: la estrategia de valor solo usa USD, EUR, CHF,
-  NOK y SEK desde finales de 2025 (regla de antigüedad de `config.py`). Detalle en `docs/investigacion.md`.
+- **Datos completos desde el 2026-12-04** en `data/fx_data.db` (PC de Javier):
+  - Precios IB (`fx-backfill`): los 9 pares del G10, 2.594 días cada uno, del 2016-12-05 al 2026-12-04.
+  - FRED (`macro-update`): las 20 series. Tipos al día (EUR y GBP hasta 2026-01). IPC al día en USD, EUR, CHF,
+    NOK y SEK; congelado en GBP y CAD (2025-03), AUD y NZD (2025-01) y JPY (2021-06).
+- Por la regla de antigüedad de `config.py`, la estrategia de valor solo usa USD, EUR, CHF, NOK y SEK en los
+  periodos recientes (JPY desde finales de 2021). Detalle en `docs/investigacion.md`.
+
+- **Primer laboratorio G10 (2026-12-04): ninguna estrategia supera el listón de la suerte** (Sharpe 0,57 con 24
+  estrategias; probabilidad real máxima 35 %, lejos del 95 %). Detalle en "Historial de sesiones".
 
 ### Pendientes (en orden)
 
-1. Javier repite `forex-data load-reference` y `forex-data macro-update`; comprobar que las 20 series salen `[ok]`.
-2. Commit y push de la versión 0.1.1: los cambios están en el PC de Javier, sin subir a GitHub.
-3. Descargar los precios del G10 desde IB (`forex-data fx-backfill`; primero probar con `--pair EURUSD`).
-4. Con los datos completos: `forex-data lab` sobre una COPIA de `data/fx_data.db`, analizar carry,
-   carry + momentum y valor, y comprobar la hipótesis de la libra.
+1. Decidir con Javier el siguiente paso (ver "Próximos pasos"): no hay ninguna estrategia candidata.
 
 ## Cómo retomar el trabajo
 
@@ -35,7 +32,16 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   Creado el paquete `forex_data` (G10, carry, valor, 24 estrategias, laboratorio).
 - 2026-12-04 · Inflación: códigos FRED nuevos y regla de series caducadas (versión 0.1.1). El primer `fx-backfill`
   falló al guardar ("type 'decimal.Decimal' is not supported"): IB devuelve precios `Decimal`. Arreglado en `core`
-  (`ibkr.py` los convierte a float); pendiente de que Javier lo confirme con `fx-backfill --pair EURUSD`.
+  (`ibkr.py` los convierte a float); confirmado: descarga completa de los 9 pares.
+- 2026-12-04 · Primer `forex-data lab` con el G10 (copia de la base; evaluado 2018-2026, elección antes de 2022):
+  - Carry (tipos altos frente a bajos): la mejor. 1,2 % anual, vol. 2,8 %, Sharpe 0,45 (0,30 antes de 2022 y 0,57
+    después), caída máx. −4,8 %, probabilidad real 35 %. Con control de volatilidad al 10 %: 3,1 % anual,
+    Sharpe 0,42, caída −13,5 %. Aguanta costes ×2,5 (Sharpe 0,44).
+  - Reversión entre monedas a 1 mes: Sharpe 0,36 (26 %). Valor (PPA): 0,20, peor después de 2022 (0,51 → 0,20).
+    Carry + momentum: 0,19 (negativo antes de 2022). Tendencia y momentum: todas en torno a 0 o negativas.
+  - Hipótesis de la libra NO confirmada (Ibex a partes iguales, rentabilidad mensual, libra al mes siguiente):
+    pendiente con GBP/USD t = −0,44 y con GBP frente al resto del G10 t = −0,82 (−0,22 en 2017-2021, −1,36 en
+    2022-2026). Mismo signo que la hipótesis, pero sin significación; el t = −2,5 del primer análisis no se repite.
 
 ## Decisiones
 
@@ -48,10 +54,12 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Próximos pasos
 
-1. Descargar los datos del G10 y ejecutar `forex-data lab`.
-2. Analizar carry, carry + momentum y valor, que son las estrategias con más respaldo académico en divisas.
-3. Confirmar o descartar la hipótesis de la libra con el G10.
-4. Si alguna estrategia se sostiene, implementarla como estrategia principal (como la B del Ibex) y probarla en paper.
+Hecho el 2026-12-04: datos del G10, laboratorio y prueba de la libra (nada supera el listón). Opciones a decidir:
+
+1. Carry como único candidato razonable: rentabilidad baja sin apalancamiento y sin significación estadística.
+   Para darle valor haría falta más historia (FRED tiene tipos desde los años 90; IB solo da 10 años de precios).
+2. Combinar carry de divisas con la estrategia B del Ibex como diversificación (comprobar la correlación).
+3. Aparcar forex y seguir con el Ibex.
 
 ## Pendientes y avisos
 
