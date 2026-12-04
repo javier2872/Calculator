@@ -63,6 +63,14 @@ Las entradas más recientes van arriba dentro de cada sección.
   stop del 8 %. Análisis de riesgo de A, divisas, Ichimoku, Bollinger, Supertrend. Añadidas a `macro_series.csv`
   Brent, WTI, gas Henry Hub y gas Europa (FRED) y el oro (nuevo proveedor `metalcharts` en `sources.py`/`cli.py`;
   MetalCharts solo devuelve el oro desde 2020: los años anteriores dan 404).
+- 2026-12-04 · Costes reales de operar la estrategia B (tarifas publicadas a diciembre de 2026; revisarlas antes de
+  operar). Interactive Brokers en BME: 0,05 % del importe con mínimo de 3 € por orden (SmartRouting); sin custodia
+  ni inactividad. DEGIRO en BME: 2 € fijos por orden (1 € de comisión + 1 € de tramitación, canon de bolsa
+  incluido); sin custodia ni inactividad. Tasa Tobin: 0,2 % en las compras de empresas españolas con más de 1.000
+  millones de capitalización, con cualquier bróker. La estrategia B cambia de media 4,1 valores al mes (18 de 107
+  meses sin cambios). Con 5.000 € (órdenes de ~350 €): 0,86 % por orden en IB y 0,57 % en DEGIRO, frente al 0,1 %
+  del backtest; operando solo los cambios de valor, ~14 €/mes en IB (~3,3 % anual) y ~10 €/mes en DEGIRO (~2,3 %);
+  reajustando además los pesos cada mes, 30-40 €/mes.
 - 2026-12-04 · Comprobaciones con datos (copias de la base): 5.000 € en la estrategia B desde 2018 → 15.774 €
   (+1,14 % al mes de media, mediana +0,85 %; 68 de 108 meses en positivo; peor mes −12,3 %, mejor +9,8 %;
   2025 +62,8 % pesa mucho). Ponerse en corto cuando el filtro manda liquidez EMPEORA la estrategia: corto en los
@@ -115,6 +123,10 @@ Sesgo de supervivencia sin corregir (solo los 35 valores actuales del índice).
 
 ## Decisiones
 
+- 2026-12-04 · Bróker: paper trading en Interactive Brokers (integrado con el proyecto y con cuenta demo). Con
+  dinero real y poco capital (5.000-10.000 €), DEGIRO es más barato para ejecutar las órdenes (sin API ni demo:
+  órdenes a mano con `strategy-b-orders`); con 20.000-25.000 € o más la diferencia pesa poco. En la práctica, solo
+  se operan los cambios de valor; los pesos no se reajustan cada mes salvo desviaciones grandes.
 - 2026-12-04 · La estrategia B sigue solo en largo: en caídas, liquidez y no cortos (los cortos empeoran el
   resultado, ver historial). Paper trading con revisión mensual; el control de volatilidad se ajusta solo a fin de
   mes en la práctica (en el backtest cambia cada día: diferencia a medir).
@@ -136,7 +148,9 @@ Sesgo de supervivencia sin corregir (solo los 35 valores actuales del índice).
 3. Paper trading de la estrategia B con IB (EN MARCHA desde 2026-12-04): cada fin de mes `strategy-b-orders`;
    mantener 6-12 meses y comparar con el backtest (precios, comisiones reales frente al 0,1 %, efecto de ajustar
    la volatilidad solo una vez al mes). Verificar de paso los símbolos y la bolsa (BM) en IB.
-4. Opcional: optimización walk-forward de parámetros, y versión 1.1 con ajuste de volatilidad semanal o mensual.
+4. Recalcular la estrategia B con costes reales de IB y DEGIRO (mínimo por orden + Tasa Tobin del 0,2 % en
+   compras) para 5.000, 10.000 y 25.000 €, y con la regla de operar solo los cambios de valor.
+5. Opcional: optimización walk-forward de parámetros, y versión 1.1 con ajuste de volatilidad semanal o mensual.
 
 ## Pendientes y avisos
 
@@ -146,4 +160,5 @@ Sesgo de supervivencia sin corregir (solo los 35 valores actuales del índice).
   es solo BME o consolidado, permisos de EUR/CNH, ids de FRED.
 - El oro solo tiene datos desde 2020 (MetalCharts); el gas europeo es mensual (FRED) y se usa con 1 mes de retraso.
 - Los resultados de todas las estrategias están afectados por el sesgo de supervivencia (solo 35 valores actuales).
+- El backtest subestima los costes con poco capital: usa 0,1 % por lado, sin mínimo por orden ni Tasa Tobin.
 - Antes de cambiar cualquier archivo del proyecto: explicar a Javier qué se va a cambiar y esperar su aprobación.
