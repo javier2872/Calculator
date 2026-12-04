@@ -194,7 +194,12 @@ ibex-data build-best              # antes: serie consolidada
 ibex-data run-strategy-b          # calcula y guarda (tablas portfolio_targets y portfolio_daily)
 ibex-data strategy-b-report       # informe frente a comprar y mantener (--from 2018-01-01)
 ibex-data strategy-b-now          # cartera que toca tener ahora y ranking provisional
+ibex-data strategy-b-orders --capital 5000 --holdings cartera.csv   # acciones a comprar/vender
 ```
+
+`strategy-b-orders` convierte la cartera objetivo en órdenes: `--capital` es el valor total de la cuenta (acciones +
+liquidez) y `--holdings` un CSV con lo que ya tienes (`ticker,shares`; sin él, parte de cero). No envía nada a IB:
+las órdenes se introducen a mano en TWS.
 
 Resultado 2018-2026 (provisional): 13,5 % anual, Sharpe 0,98, caída máxima −16,7 % (comprar y mantener: 14,6 %, 0,85, −39,9 %). Afectado por el sesgo de supervivencia, que favorece especialmente al momentum. Probar primero en la cuenta paper de IB.
 

@@ -3,6 +3,15 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con
 [versionado semántico](https://semver.org/lang/es/).
 
+## [0.5.0] - 2026-12-04
+
+### Añadido
+- Comando `strategy-b-orders --capital 5000 [--holdings cartera.csv]`: cuántas acciones de cada valor comprar o
+  vender para llevar la cuenta a la cartera objetivo de la estrategia B (pesos de `strategy-b-now`, acciones
+  enteras, último cierre sin ajustar). Lee lo que ya tienes de un CSV `ticker,shares`; vende entero lo que no está
+  en el objetivo. Avisa de órdenes de menos de 300 € (`ORDERS_MIN_AMOUNT`) y de precios atrasados. Solo calcula:
+  no se conecta a IB. Módulo `strategies/orders.py` y 8 tests.
+
 ## [0.4.0] - 2026-12-03
 
 ### Cambiado

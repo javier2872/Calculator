@@ -31,6 +31,7 @@ Uso:
     ibex-data run-strategy-b                                       # estrategia B (momentum + filtro + volatilidad)
     ibex-data strategy-b-report [--from 2018-01-01]                # informe B frente a comprar y mantener
     ibex-data strategy-b-now                                       # qué cartera toca tener ahora (para paper trading)
+    ibex-data strategy-b-orders --capital 5000 [--holdings cartera.csv]  # acciones a comprar/vender (ticker,shares)
     ibex-data find-symbol sabadell                                 # busca el símbolo en IB (Gateway abierto)
 """
 

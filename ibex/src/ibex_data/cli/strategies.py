@@ -20,6 +20,11 @@ def register(sub) -> dict:
     p = sub.add_parser("strategy-b-report")
     p.add_argument("--from", dest="start", default="2018-01-01")
     sub.add_parser("strategy-b-now")
+    p = sub.add_parser("strategy-b-orders", help="acciones a comprar/vender para tener la cartera de la estrategia B")
+    p.add_argument(
+        "--capital", type=float, required=True, help="valor total de la cuenta en euros (acciones + liquidez)"
+    )
+    p.add_argument("--holdings", help="CSV con lo que ya tienes: columnas ticker,shares (sin él, cartera vacía)")
     return {
         "run-strategy": run_strategy,
         "evaluate-signals": evaluate_signals,
@@ -27,6 +32,7 @@ def register(sub) -> dict:
         "run-strategy-b": strategy_b,
         "strategy-b-report": strategy_b,
         "strategy-b-now": strategy_b,
+        "strategy-b-orders": strategy_b_orders,
     }
 
 
@@ -66,6 +72,65 @@ def strategy_b(conn, args):
     else:
         _print_now_b(res, cfg)
     return 0
+
+
+def strategy_b_orders(conn, args):
+    from ..strategies import momentum as portfolio
+    from ..strategies import orders
+
+    cfg = config.STRATEGY_B
+    m = portfolio.load_market(conn)
+    if not m.dates:
+        print("No hay precios en prices_best. Ejecuta antes build-best.")
+        return 1
+    try:
+        holdings = orders.read_holdings(args.holdings) if args.holdings else {}
+        res = portfolio.run(m, cfg["params"])
+        weights = orders.current_targets(res)
+        prices, price_dates = orders.last_prices(conn)
+        lines = orders.plan_orders(weights, prices, args.capital, holdings)
+    except (OSError, ValueError) as e:
+        print(f"Error: {e}")
+        return 1
+    _print_orders(res, cfg, args, weights, lines, price_dates)
+    return 0
+
+
+def _print_orders(res, cfg: dict, args, weights: dict, lines: list, price_dates: dict) -> None:
+    last = max(res.targets) if res.targets else "-"
+    print(f"Estrategia {cfg['name']} v{cfg['version']}  —  órdenes para un capital de {args.capital:,.0f} €")
+    print(f"Última decisión: {last}. Datos hasta {res.dates[-1]}.")
+    if not weights:
+        print("Objetivo: TODO EN LIQUIDEZ (filtro del Ibex por debajo de su media, o sin decisión todavía).")
+    else:
+        print(f"Objetivo: {len(weights)} valores; control de volatilidad: invertir el {res.scale[-1]:.0%}.")
+    print(f"Cartera actual: {'leída de ' + args.holdings if args.holdings else 'vacía (no se indicó --holdings)'}\n")
+    print(f"{'Valor':6} {'Precio':>9} {'Peso':>6} {'Objetivo':>9} {'Tienes':>7}  {'Orden':16} {'Importe':>10}")
+    invested = 0.0
+    for x in lines:
+        order = "-" if x.delta == 0 else f"{'COMPRAR' if x.delta > 0 else 'VENDER'} {abs(x.delta)}"
+        price = f"{x.price:9.3f}" if x.price else f"{'sin dato':>9}"
+        print(f"{x.ticker:6} {price} {x.weight:6.1%} {x.target:9d} {x.current:7d}  {order:16} {x.amount:10,.2f}")
+        invested += x.target * (x.price or 0.0)
+    buys = sum(x.amount for x in lines if x.delta > 0)
+    sells = sum(x.amount for x in lines if x.delta < 0)
+    print(
+        f"\nCompras {buys:,.2f} € · ventas {sells:,.2f} € · invertido tras las órdenes {invested:,.2f} € "
+        f"({invested / args.capital:.1%}) · liquidez {args.capital - invested:,.2f} €"
+    )
+    old = sorted({d for t, d in price_dates.items() if t in {x.ticker for x in lines} and d < res.dates[-1]})
+    if old:
+        print(f"Aviso: algún precio es anterior a {res.dates[-1]} ({', '.join(old)}): revisa los datos de ese valor.")
+    small = [x.ticker for x in lines if 0 < x.amount < config.ORDERS_MIN_AMOUNT]
+    if small:
+        print(
+            f"Aviso: órdenes de menos de {config.ORDERS_MIN_AMOUNT:.0f} € ({', '.join(small)}): "
+            "la comisión mínima de IB puede pesar mucho más que el 0,1 % del backtest."
+        )
+    print(
+        "Precios: último cierre sin ajustar. Las órdenes se introducen a mano en TWS, al cierre del día siguiente a la"
+    )
+    print("decisión de fin de mes; este comando no se conecta a IB.")
 
 
 def _print_report(r: dict, cfg: dict) -> None:

@@ -3,7 +3,7 @@
 Registro de hallazgos, decisiones y próximos pasos, para saber por dónde seguir en cada sesión.
 Las entradas más recientes van arriba dentro de cada sección.
 
-## Estado actual (2026-12-03, versión 0.4.0)
+## Estado actual (2026-12-04, versión 0.5.0)
 
 - Código en GitHub: https://github.com/javier2872/Calculator, rama `main`. Commit inicial `1bb8372` (2026-12-02)
   y commit del 2026-12-03 con series macro, oro, estrategia B y esta bitácora (ver `git log`).
@@ -19,6 +19,11 @@ Las entradas más recientes van arriba dentro de cada sección.
   signals, evaluation; B: momentum). Indicadores y métricas de backtest en `trading_core`. Mapa en `docs/arquitectura.md`.
 - **Estrategia B implementada** (`strategies/momentum.py`, comandos `run-strategy-b`, `strategy-b-report`, `strategy-b-now`).
   Reproduce la investigación: 13,5 % anual, Sharpe 0,98, caída máx. −16,7 %, Covid −9,4 % (2018-2026).
+- **Paper trading de la estrategia B en marcha (2026-12-04):** Javier la prueba en la cuenta paper de IB. Comando
+  nuevo `strategy-b-orders --capital 5000 [--holdings cartera.csv]` (`strategies/orders.py`): acciones enteras a
+  comprar o vender, con el último cierre sin ajustar; las órdenes las introduce Javier en TWS. Con la decisión del
+  2026-11-30 y 5.000 €: 10 valores (ACX, ELE, ENG, IBE, IDR, LOG, MTS, PUIG, REP, UNI), unos 300-357 € cada uno,
+  68 % invertido (71 % objetivo; el resto se pierde al redondear a acciones enteras).
 - La estrategia A sigue en el código, pero descartada como estrategia principal.
 - Libros de referencia extraídos en `C:\Projectos\libros\trading\extraido` (Kaufman, Liu, Hilpisch, Kissell,
   Quantitative Finance).
@@ -34,7 +39,10 @@ Las entradas más recientes van arriba dentro de cada sección.
    `pytest` (lo mismo ejecuta la CI de GitHub en cada push).
    Para refactorizar sin cambiar resultados: guardar antes la salida de los comandos (status, quality, A y B) sobre
    una copia de la base de datos y compararla después (así se hizo en la 0.3.0).
-4. Comandos de la estrategia B: `ibex-data run-strategy-b`, `strategy-b-report`, `strategy-b-now`.
+4. Comandos de la estrategia B: `ibex-data run-strategy-b`, `strategy-b-report`, `strategy-b-now`,
+   `strategy-b-orders`. Rutina mensual de paper: tras el cierre del último día del mes, `update`, `build-best`,
+   `run-strategy-b` y `strategy-b-orders --capital <valor de la cuenta> --holdings <cartera.csv>`; operar al cierre
+   del día siguiente y anotar precios reales y comisiones.
 5. Norma de trabajo: antes de cambiar cualquier archivo del proyecto, explicar a Javier qué se cambia y esperar su ok.
 
 ### Metodología usada en las comparaciones (para poder repetirlas)
@@ -55,6 +63,12 @@ Las entradas más recientes van arriba dentro de cada sección.
   stop del 8 %. Análisis de riesgo de A, divisas, Ichimoku, Bollinger, Supertrend. Añadidas a `macro_series.csv`
   Brent, WTI, gas Henry Hub y gas Europa (FRED) y el oro (nuevo proveedor `metalcharts` en `sources.py`/`cli.py`;
   MetalCharts solo devuelve el oro desde 2020: los años anteriores dan 404).
+- 2026-12-04 · Comprobaciones con datos (copias de la base): 5.000 € en la estrategia B desde 2018 → 15.774 €
+  (+1,14 % al mes de media, mediana +0,85 %; 68 de 108 meses en positivo; peor mes −12,3 %, mejor +9,8 %;
+  2025 +62,8 % pesa mucho). Ponerse en corto cuando el filtro manda liquidez EMPEORA la estrategia: corto en los
+  10 peores 11.308 € (caída −27,5 %), corto en todo el Ibex 11.657 € (−24,7 %); solo ayuda en el Covid. En
+  crisis cortas (oct-2018, Ómicron, mar-2023) B pierde más que el índice (−10/−12 %) porque el filtro es
+  mensual; en el Covid protegió (−9,4 % frente a −39,6 %). Javier decide poner B a prueba en paper.
 - 2026-12-03 · Volumen frente a materias primas y divisas. Laboratorio de 25 estrategias + 15 de los libros
   (Kaufman, Elder, Liu, Hilpisch). Implementada la estrategia B (3 comandos, 2 tablas, 8 tests). Subido a GitHub
   (`4a11470`). Después, refactor 0.3.0: paquetes cli/sources/storage/strategies, ruff + mypy + pre-commit + CI,
@@ -101,6 +115,9 @@ Sesgo de supervivencia sin corregir (solo los 35 valores actuales del índice).
 
 ## Decisiones
 
+- 2026-12-04 · La estrategia B sigue solo en largo: en caídas, liquidez y no cortos (los cortos empeoran el
+  resultado, ver historial). Paper trading con revisión mensual; el control de volatilidad se ajusta solo a fin de
+  mes en la práctica (en el backtest cambia cada día: diferencia a medir).
 - 2026-12-03 · Estrategia principal: B = momentum 12-1 (10 valores) + filtro Ibex a partes iguales > media 200
   + control de volatilidad 15 % (60 sesiones). Parámetros fijos (versión 1.0).
 - 2026-12-02 · Descartado el stop de pérdidas del 8 % en la estrategia A (baja la rentabilidad de 6,9 % a 5,9 %).
@@ -116,7 +133,9 @@ Sesgo de supervivencia sin corregir (solo los 35 valores actuales del índice).
 1. Importar la composición histórica del Ibex 35 (empresas que salieron): el sesgo de supervivencia es lo que más
    puede estar inflando el momentum.
 2. Ampliar la historia (si IB lo permite, desde 2005-2010) para incluir 2008 y 2011-2012.
-3. Paper trading de la estrategia B con IB: usar `strategy-b-now` cada fin de mes.
+3. Paper trading de la estrategia B con IB (EN MARCHA desde 2026-12-04): cada fin de mes `strategy-b-orders`;
+   mantener 6-12 meses y comparar con el backtest (precios, comisiones reales frente al 0,1 %, efecto de ajustar
+   la volatilidad solo una vez al mes). Verificar de paso los símbolos y la bolsa (BM) en IB.
 4. Opcional: optimización walk-forward de parámetros, y versión 1.1 con ajuste de volatilidad semanal o mensual.
 
 ## Pendientes y avisos

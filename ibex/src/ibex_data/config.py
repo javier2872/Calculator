@@ -92,6 +92,7 @@ STRATEGY_B: dict[str, Any] = {
     },  # nunca más del 100 % invertido (sin apalancamiento)
 }
 COST_PER_SIDE = 0.001  # 0,1 % por operación (entrada y salida)
+ORDERS_MIN_AMOUNT = 300.0  # strategy-b-orders avisa de órdenes menores (la comisión mínima de IB pesa más)
 OUTCOME_HORIZONS = (5, 20, 60)  # sesiones tras la señal
 CONTEXT_FX_PAIR = "EURUSD"
 CONTEXT_FX_LOOKBACK = 20  # sesiones
