@@ -64,8 +64,14 @@ def _add_months(d: date, months: int) -> date:
     return date(d.year + y, m + 1, 1)
 
 
-def known_by_date(dates: list[str], obs: list[tuple[str, float]]) -> list[float | None]:
-    """Valor conocido cada día. Las series mensuales/trimestrales se usan con el retraso de publicación de config."""
+def known_by_date(
+    dates: list[str], obs: list[tuple[str, float]], max_stale_months: int | None = None
+) -> list[float | None]:
+    """Valor conocido cada día. Las series mensuales/trimestrales se usan con el retraso de publicación de config.
+
+    Con `max_stale_months`, el valor pasa a None si han pasado más de esos meses desde que se publicó la última
+    observación sin que llegue otra (la serie ha dejado de actualizarse).
+    """
     if not obs:
         return [None] * len(dates)
     obs = sorted(obs)
@@ -79,12 +85,14 @@ def known_by_date(dates: list[str], obs: list[tuple[str, float]]) -> list[float 
     else:  # diaria: se conoce al día siguiente
         avail = [d.isoformat() + "~" for d in ds]  # '~' > cualquier dígito: disponible desde el día siguiente
     out: list[float | None] = []
-    j, last = 0, None
+    j, last, expires = 0, None, None
     for d in dates:
         while j < len(obs) and avail[j] <= d:
             last = obs[j][1]
+            if max_stale_months is not None:
+                expires = _add_months(date.fromisoformat(avail[j][:10]), max_stale_months + 1).isoformat()
             j += 1
-        out.append(last)
+        out.append(None if expires is not None and d >= expires else last)
     return out
 
 
@@ -108,6 +116,7 @@ def load_market(conn, pairs: list[str] | None = None, anchor: str = config.ANCHO
     m.value = _currency_values(dates, use, base, quote, close, anchor)
     m.anchor = next((c for c, v in m.value.items() if all(x == 1.0 for x in v)), anchor)
     m.currencies = sorted(m.value)
+    stale = {"rate": config.MAX_STALE_MONTHS_RATE, "cpi": config.MAX_STALE_MONTHS_CPI}
     for kind, target in (("rate", m.rate), ("cpi", m.cpi)):
         for cur in m.currencies:
             obs = conn.execute(
@@ -115,5 +124,5 @@ def load_market(conn, pairs: list[str] | None = None, anchor: str = config.ANCHO
                    WHERE s.kind = ? AND s.currency = ? ORDER BY o.date""",
                 (kind, cur),
             ).fetchall()
-            target[cur] = known_by_date(dates, [(o["date"], o["value"]) for o in obs])
+            target[cur] = known_by_date(dates, [(o["date"], o["value"]) for o in obs], stale[kind])
     return m

@@ -2,15 +2,25 @@
 
 Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUDE.md`.
 
-## Estado actual (2026-12-03, versión 0.1.0)
+## Estado actual (2026-12-04, versión 0.1.1)
 
 - Proyecto creado en `forex/` del repo Calculator; usa `trading_core` (`../core`).
 - Código completo y probado (tests con datos simulados y prueba de integración con los cruces del euro del Ibex),
   pero **la base de datos del G10 aún no existe**: Javier tiene que ejecutar en su PC `load-reference`,
   `macro-update` (FRED) y `fx-backfill` (IB).
-- Series de FRED por verificar en real: tipos `IR3TIB01xxM156N` (comprobadas en la web las de CHF, JPY y SEK; algunas
-  llegan con meses de retraso) e inflación (`CPALTT01xx...` y `CP0000EZ19M086NEST`). Si alguna falla, `macro-update`
-  lo indica y sigue; se cambia el código en `data/reference/currencies.csv`.
+- 2026-12-04: Javier ejecutó `init-db`, `load-reference` y `macro-update`. Los 10 tipos `IR3TIB01xxM156N`
+  funcionan. La inflación `CPALTT01...` daba 404: sustituida (ver CHANGELOG 0.1.1). Hay que repetir
+  `load-reference` y `macro-update`. Los precios de IB (`fx-backfill`) aún no están descargados.
+- Inflación de GBP, JPY, CAD, AUD y NZD congelada en 2025 en FRED: la estrategia de valor solo usa USD, EUR, CHF,
+  NOK y SEK desde finales de 2025 (regla de antigüedad de `config.py`). Detalle en `docs/investigacion.md`.
+
+### Pendientes (en orden)
+
+1. Javier repite `forex-data load-reference` y `forex-data macro-update`; comprobar que las 20 series salen `[ok]`.
+2. Commit y push de la versión 0.1.1: los cambios están en el PC de Javier, sin subir a GitHub.
+3. Descargar los precios del G10 desde IB (`forex-data fx-backfill`; primero probar con `--pair EURUSD`).
+4. Con los datos completos: `forex-data lab` sobre una COPIA de `data/fx_data.db`, analizar carry,
+   carry + momentum y valor, y comprobar la hipótesis de la libra.
 
 ## Cómo retomar el trabajo
 
@@ -29,6 +39,7 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 - 2026-12-03 · Universo: G10 sin CNH (se puede añadir con una línea en cada CSV).
 - 2026-12-03 · Tipos: interbancario a 3 meses de la OCDE para todas las monedas (misma definición, comparables).
 - 2026-12-03 · Datos mensuales con 2 meses de retraso y trimestrales con 4, para no usar datos no publicados.
+- 2026-12-04 · Una serie que deja de actualizarse se descarta: inflación tras 6 meses sin dato nuevo, tipos tras 12.
 - 2026-12-03 · Misma metodología que el Ibex: parámetros estándar, 2018-2021 para elegir, 2022-2026 para validar,
   Sharpe deflactado.
 

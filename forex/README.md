@@ -13,9 +13,11 @@ USDCHF, USDCAD, USDNOK, USDSEK (`data/reference/fx_pairs.csv`, con el coste esti
 otro cruce (EURJPY, GBPCHF...) se calcula a partir de ellos. Para añadir una moneda (p. ej. CNH): una línea en
 `currencies.csv` y otra en `fx_pairs.csv`.
 
-Tipos de interés: interbancario a 3 meses de la OCDE en FRED (`IR3TIB01xxM156N`). Inflación: índices de precios de
-la OCDE y Eurostat en FRED (`data/reference/currencies.csv`). Las series mensuales se usan con dos meses de retraso,
-para no utilizar datos que aún no se habían publicado.
+Tipos de interés: interbancario a 3 meses de la OCDE en FRED (`IR3TIB01xxM156N`). Inflación (solo para la
+estrategia de valor): IPC de EE. UU., IPC armonizado de Eurostat (EUR, CHF, NOK, SEK) y series de la OCDE (GBP, JPY,
+CAD, AUD, NZD), todas en FRED (`data/reference/currencies.csv`). Las series mensuales se usan con dos meses de
+retraso, para no utilizar datos que aún no se habían publicado, y una serie que deja de actualizarse se descarta
+(inflación tras 6 meses sin dato nuevo, tipos tras 12).
 
 ## Cómo arrancar
 

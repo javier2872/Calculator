@@ -23,6 +23,11 @@ ANCHOR = "USD"
 #     después de que acabe. Se usa solo desde el primer día del periodo P + LAG (sin mirar al futuro).
 MONTHLY_LAG_MONTHS = 2
 QUARTERLY_LAG_MONTHS = 4
+# Un dato que no se renueva deja de usarse: meses sin observación nueva (contados desde que se publicó la última).
+# Evita usar como actual una serie que su fuente ha dejado de actualizar (p. ej. la inflación de la OCDE en FRED,
+# congelada en 2025 para GBP, JPY, CAD, AUD y NZD).
+MAX_STALE_MONTHS_CPI = 6
+MAX_STALE_MONTHS_RATE = 12
 
 # --- Laboratorio ---
 EVAL_START = "2018-01-01"  # primer día evaluado (antes hace falta historia para los indicadores)

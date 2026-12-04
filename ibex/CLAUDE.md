@@ -8,8 +8,8 @@ Las entradas más recientes van arriba dentro de cada sección.
 - Código en GitHub: https://github.com/javier2872/Calculator, rama `main`. Commit inicial `1bb8372` (2026-12-02)
   y commit del 2026-12-03 con series macro, oro, estrategia B y esta bitácora (ver `git log`).
   Desde el 2026-12-03 el proyecto está en la carpeta `ibex/` del repo (antes en la raíz). Bitácora general en
-  `../CLAUDE.md`. En el PC de Javier vivía en `C:\Projectos\Trading\ibex-research` (no es repositorio git); el plan
-  es clonar el repo en `C:\Projectos\Trading\Calculator` y trabajar desde `Calculator\ibex`.
+  `../CLAUDE.md`. En el PC de Javier: clonado en `C:\Projectos\Trading\Calculator` el 2026-12-04 (hecho); la base
+  de datos está en `Calculator\ibex\data`. La carpeta antigua `ibex-research` ya no existe.
 - `data/*.db` no se sube (está en `.gitignore`); la base de datos vive solo en el PC de Javier.
 - Base de datos: 35 acciones, precios 2016-12 -> 2026-12, 4 cruces del euro y 10 series macro
   (BCE, Fed, Brent, WTI, gas EE. UU. diario, gas Europa mensual, oro desde 2020 vía MetalCharts).

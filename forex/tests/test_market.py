@@ -30,3 +30,17 @@ def test_rates_and_missing_series(filled):
     m = load_market(filled)
     assert any(x is not None for x in m.rate["USD"]) and all(x is None for x in m.rate["GBP"])
     assert m.cost["GBPUSD"] == config.DEFAULT_COST_BP / 10000
+
+
+def test_stale_series_stops_being_used():
+    """Una serie mensual que deja de publicarse se usa hasta `max_stale_months` después de su último dato."""
+    obs = [("2025-01-01", 1.0), ("2025-02-01", 2.0), ("2025-03-01", 3.0)]  # última: marzo, publicada en mayo
+    dates = ["2025-05-02", "2025-11-28", "2025-12-01", "2026-03-02"]
+    assert known_by_date(dates, obs) == [3.0, 3.0, 3.0, 3.0]
+    assert known_by_date(dates, obs, max_stale_months=6) == [3.0, 3.0, None, None]
+
+
+def test_regular_monthly_series_never_expires():
+    obs = [(f"2024-{m:02d}-01", float(m)) for m in range(1, 13)]
+    dates = ["2024-06-03", "2024-12-02", "2025-02-03"]
+    assert known_by_date(dates, obs, max_stale_months=6) == [4.0, 10.0, 12.0]

@@ -29,6 +29,14 @@ Scripts: `research/lab_fx.py` y `research/relaciones_fx.py`.
 Mismo patrón: reversión ligeramente positiva (estocástico 0,36, Bollinger 0,31, reversión entre monedas 0,30) y
 tendencia negativa (MACD −0,67, KAMA −0,66, Supertrend −0,60). Carry y valor sin datos suficientes.
 
+## Limitación de los datos de inflación (2026-12-04)
+
+La OCDE dejó de actualizar en FRED sus índices de precios: los de GBP, CAD, AUD y NZD llegan hasta el primer
+trimestre de 2025 (JPY, probablemente igual). Las series de Eurostat (EUR, CHF, NOK, SEK) y el IPC de EE. UU. siguen
+al día. Como un dato antiguo se descarta a los 6 meses, desde finales de 2025 la estrategia de valor solo compara
+USD, EUR, CHF, NOK y SEK. Las bases de los índices (2015 = 100, 2025 = 100...) no importan: la estrategia compara
+cada moneda con su propia media de 5 años. Afecta solo a la estrategia de valor; carry y momentum no usan inflación.
+
 ## Pendiente con los datos del G10
 
 1. Repetir el laboratorio con las 10 monedas y los 9 pares frente al dólar.

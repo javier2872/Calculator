@@ -9,6 +9,15 @@
 - `ibex/` · ibex-research: ver `ibex/CLAUDE.md`.
 - `forex/` · forex-research: ver `forex/CLAUDE.md`.
 
+## Entorno de trabajo
+
+- El repositorio está clonado en el PC de Javier en `C:\Projectos\Trading\Calculator`, con su `.venv` en la raíz.
+  La carpeta antigua `ibex-research` ya no existe (desde el 2026-12-04).
+- Los cambios se hacen directamente en esa carpeta. Antes de empezar, revisar `git status` y `git log` por si hay
+  cambios sin subir.
+- El commit y el push los hace Javier, o Claude si él lo pide.
+- Las descargas de IB y FRED las ejecuta Javier: desde la nube no hay acceso.
+
 ## Normas comunes
 
 - Antes de cambiar cualquier archivo: explicar a Javier qué se cambia y esperar su ok.
