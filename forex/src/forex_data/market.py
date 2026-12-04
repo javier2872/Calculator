@@ -28,6 +28,9 @@ class FxMarket:
     rate: dict[str, list] = field(default_factory=dict)  # tipo anual (%) conocido cada día (None si aún no)
     cpi: dict[str, list[float | None]] = field(default_factory=dict)  # índice de precios conocido cada día
     anchor: str = config.ANCHOR
+    open: dict[str, list[float]] = field(default_factory=dict)  # apertura, máximo y mínimo de cada par
+    high: dict[str, list[float]] = field(default_factory=dict)  # (para los patrones de velas)
+    low: dict[str, list[float]] = field(default_factory=dict)
 
     def cross(self, base: str, quote: str) -> list[float]:
         """Precio de 1 `base` en `quote` cada día."""
@@ -100,12 +103,18 @@ def load_market(conn, pairs: list[str] | None = None, anchor: str = config.ANCHO
     rows = conn.execute("SELECT * FROM fx_pairs ORDER BY pair").fetchall()
     meta = {r["pair"]: r for r in rows if pairs is None or r["pair"] in pairs}
     series: dict[str, dict[str, float]] = {}
+    ohl: dict[str, dict[str, tuple[float, float, float]]] = {}
     for p, r in meta.items():
         pts = conn.execute(
-            "SELECT date, close FROM fx_daily WHERE pair_id = ? AND close > 0 ORDER BY date", (r["id"],)
+            "SELECT date, open, high, low, close FROM fx_daily WHERE pair_id = ? AND close > 0 ORDER BY date",
+            (r["id"],),
         ).fetchall()
         if pts:
             series[p] = {x["date"]: x["close"] for x in pts}
+            # sin apertura, máximo o mínimo se usa el cierre (vela sin cuerpo ni mechas: no da patrones)
+            ohl[p] = {
+                x["date"]: (x["open"] or x["close"], x["high"] or x["close"], x["low"] or x["close"]) for x in pts
+            }
     use = sorted(series)
     dates = sorted(set.intersection(*[set(v) for v in series.values()])) if series else []
     close = {p: [series[p][d] for d in dates] for p in use}
@@ -113,6 +122,9 @@ def load_market(conn, pairs: list[str] | None = None, anchor: str = config.ANCHO
     quote = {p: meta[p]["quote"] for p in use}
     cost = {p: (meta[p]["cost_bp"] if meta[p]["cost_bp"] is not None else config.DEFAULT_COST_BP) / 10000 for p in use}
     m = FxMarket(dates, use, base, quote, cost, close, anchor=anchor)
+    m.open = {p: [ohl[p][d][0] for d in dates] for p in use}
+    m.high = {p: [ohl[p][d][1] for d in dates] for p in use}
+    m.low = {p: [ohl[p][d][2] for d in dates] for p in use}
     m.value = _currency_values(dates, use, base, quote, close, anchor)
     m.anchor = next((c for c, v in m.value.items() if all(x == 1.0 for x in v)), anchor)
     m.currencies = sorted(m.value)

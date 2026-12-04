@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## [0.2.0] - 2026-12-04
+
+### Añadido
+- Patrones de velas japonesas con las reglas de Kaufman (`strategies/candles.py`): envolvente, estrella de la
+  mañana y de la tarde, martillo / hombre colgado / estrella fugaz, Qstick de Chande y momentum de cuerpos.
+- Catálogo versión 2: 10 estrategias nuevas (34 en total). 5 de velas solas y 5 de velas + carry por pares:
+  referencia de carry por pares, entrada por velas a favor del carry, alarma de velas, y carry filtrado por
+  Qstick y por momentum de cuerpos.
+- `FxMarket` guarda también apertura, máximo y mínimo de cada par (`open`, `high`, `low`).
+
 ## [0.1.1] - 2026-12-04
 
 ### Cambiado

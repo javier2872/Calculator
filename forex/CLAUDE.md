@@ -2,7 +2,7 @@
 
 Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUDE.md`.
 
-## Estado actual (2026-12-04, versión 0.1.1)
+## Estado actual (2026-12-04, versión 0.2.0)
 
 - Proyecto creado en `forex/` del repo Calculator; usa `trading_core` (`../core`).
 - **Datos completos desde el 2026-12-04** en `data/fx_data.db` (PC de Javier):
@@ -12,8 +12,9 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 - Por la regla de antigüedad de `config.py`, la estrategia de valor solo usa USD, EUR, CHF, NOK y SEK en los
   periodos recientes (JPY desde finales de 2021). Detalle en `docs/investigacion.md`.
 
-- **Primer laboratorio G10 (2026-12-04): ninguna estrategia supera el listón de la suerte** (Sharpe 0,57 con 24
-  estrategias; probabilidad real máxima 35 %, lejos del 95 %). Detalle en "Historial de sesiones".
+- **Laboratorio G10 (2026-12-04): ninguna estrategia supera el listón de la suerte.** Catálogo versión 2 con 34
+  estrategias (24 + 10 de velas): listón 0,73; la mejor, carry por pares, Sharpe 0,52 (27 %). Detalle en
+  "Historial de sesiones".
 
 ### Pendientes (en orden)
 
@@ -42,6 +43,17 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   - Hipótesis de la libra NO confirmada (Ibex a partes iguales, rentabilidad mensual, libra al mes siguiente):
     pendiente con GBP/USD t = −0,44 y con GBP frente al resto del G10 t = −0,82 (−0,22 en 2017-2021, −1,36 en
     2022-2026). Mismo signo que la hipótesis, pero sin significación; el t = −2,5 del primer análisis no se repite.
+- 2026-12-04 · Velas japonesas (versión 0.2.0, catálogo 2). Reglas de Kaufman (*Trading Systems and Methods*,
+  cap. 3) fijadas antes de probar; martillo con la definición habitual (mecha ≥ 2 cuerpos, la otra ≤ 10 % del
+  rango, tras 5 días). Patrones de giro mantenidos 5 días. Con 34 estrategias el listón sube de 0,57 a 0,73:
+  - Velas solas, todas en negativo o en cero: estrellas −0,03, martillo −0,15, envolvente −0,34, momentum de
+    cuerpos −0,68, Qstick −0,81 (−34 % de caída máx.).
+  - Velas + carry: ninguna mejora el carry por pares sin filtro (referencia, Sharpe 0,52, 2,4 % anual,
+    caída −7,7 %, 27 %). Filtro por momentum de cuerpos 0,47; alarma de velas 0,38; entrada por velas 0,16;
+    filtro por Qstick −0,24.
+  - Que Qstick y momentum de cuerpos pierdan tanto apunta a que en divisas las velas funcionan al revés
+    (reversión). NO se puede probar invirtiéndolas con estos mismos datos (sería ajustar a lo ya visto):
+    hipótesis para comprobar en otro mercado (Ibex) o con datos nuevos.
 
 ## Decisiones
 
@@ -54,12 +66,16 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Próximos pasos
 
-Hecho el 2026-12-04: datos del G10, laboratorio y prueba de la libra (nada supera el listón). Opciones a decidir:
+Hecho el 2026-12-04: datos del G10, laboratorio, prueba de la libra y velas (nada supera el listón). Opciones:
 
 1. Carry como único candidato razonable: rentabilidad baja sin apalancamiento y sin significación estadística.
    Para darle valor haría falta más historia (FRED tiene tipos desde los años 90; IB solo da 10 años de precios).
 2. Combinar carry de divisas con la estrategia B del Ibex como diversificación (comprobar la correlación).
 3. Aparcar forex y seguir con el Ibex.
+4. Comprobar en el Ibex (mercado distinto, prueba independiente) si las velas funcionan al revés que su lectura
+   clásica, como sugieren Qstick y momentum de cuerpos en divisas. Reglas fijadas antes de mirar.
+5. Leer los libros aún no usados (*Algorithmic Trading Methods*, *Quantitative Finance*,
+   *Quantitative Trading Strategies*) en busca de estrategias concretas.
 
 ## Pendientes y avisos
 

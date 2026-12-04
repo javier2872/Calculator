@@ -4,7 +4,10 @@ Cada estrategia devuelve pesos decididos al cierre de cada día:
 - tipo "pairs": un peso por par (+ largo, − corto), cada par con 1/N del capital;
 - tipo "currencies": un peso por moneda (suman 0: largas las elegidas, cortas las contrarias), rebalanceo mensual.
 Fuentes: Kaufman (tendencia, osciladores), Hilpisch (medias 42/252, reversión), Moskowitz-Ooi-Pedersen
-(momentum absoluto), Connors (RSI(2)), Menkhoff et al. y Lustig et al. (momentum y carry entre monedas), PPP (valor).
+(momentum absoluto), Connors (RSI(2)), Menkhoff et al. y Lustig et al. (momentum y carry entre monedas), PPP (valor),
+Kaufman cap. 3 (patrones de velas, ver `candles.py`).
+
+Versión del catálogo: 2 (2026-12-04). La 1 tenía las 24 primeras; la 2 añade 10 de velas y velas + carry.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from dataclasses import dataclass
 from trading_core.indicators import macd, rsi, sma
 
 from ..market import FxMarket
+from . import candles as cd
 from .engine import currency_costs, currency_returns, pair_returns, simulate, vol_scale
 
 
@@ -354,6 +358,82 @@ def score_value(m: FxMarket, t: int, years: int = 5):
     return out
 
 
+# ------------------------------------------------------------------ velas y velas + carry (por par)
+def _ohlc(m: FxMarket, p: str):
+    return m.open.get(p) or m.close[p], m.high.get(p) or m.close[p], m.low.get(p) or m.close[p], m.close[p]
+
+
+def _per_pair_ohlc(fn: Callable[[FxMarket, str], list[float]]) -> Callable[[FxMarket], dict]:
+    def build(m: FxMarket) -> dict[str, list[float]]:
+        n = len(m.pairs) or 1
+        return {p: [x / n for x in fn(m, p)] for p in m.pairs}
+
+    return build
+
+
+def candle_reversal(pattern):
+    """Patrón de giro: posición en el sentido de la señal durante HOLD_DAYS días."""
+
+    def f(m: FxMarket, p: str) -> list[float]:
+        return cd.hold(pattern(*_ohlc(m, p)))
+
+    return f
+
+
+def candle_state(indicator):
+    """Indicador continuo de velas (Qstick, momentum de cuerpos): posición = señal de cada día."""
+
+    def f(m: FxMarket, p: str) -> list[float]:
+        return indicator(*_ohlc(m, p))
+
+    return f
+
+
+def pair_carry_sign(m: FxMarket, p: str) -> list[float]:
+    """+1 si el par paga carry en largo (tipo de la base > tipo de la quote), −1 si lo paga en corto, 0 sin datos."""
+    rb, rq = m.rate.get(m.base[p]) or [], m.rate.get(m.quote[p]) or []
+    out = []
+    for t in range(len(m.dates)):
+        a = rb[t] if t < len(rb) else None
+        b = rq[t] if t < len(rq) else None
+        out.append(_sign(a - b) if a is not None and b is not None else 0.0)
+    return out
+
+
+def _reversals(m: FxMarket, p: str) -> list[float]:
+    o, h, lo, c = _ohlc(m, p)
+    return cd.combine(cd.engulfing(o, h, lo, c), cd.stars(o, h, lo, c))
+
+
+def carry_by_pair(m: FxMarket, p: str) -> list[float]:
+    """Referencia: cada par en el sentido que cobra carry, siempre invertido."""
+    return pair_carry_sign(m, p)
+
+
+def carry_candle_entry(m: FxMarket, p: str) -> list[float]:
+    """Diseño 1: el carry da la dirección y las velas el momento. Solo se toman envolventes y estrellas a favor
+    del carry, y se mantienen HOLD_DAYS días."""
+    car, ev = pair_carry_sign(m, p), _reversals(m, p)
+    return cd.hold([e if e != 0 and e == car[t] else 0.0 for t, e in enumerate(ev)])
+
+
+def carry_candle_alarm(m: FxMarket, p: str) -> list[float]:
+    """Diseño 2: carry siempre invertido, pero fuera HOLD_DAYS días tras una envolvente o estrella en contra."""
+    car, ev = pair_carry_sign(m, p), _reversals(m, p)
+    against = cd.hold([1.0 if e != 0 and e == -car[t] else 0.0 for t, e in enumerate(ev)])
+    return [0.0 if against[t] > 0 else car[t] for t in range(len(car))]
+
+
+def carry_filtered(indicator):
+    """Carry por par solo cuando el indicador de velas no va en contra (si va en contra, fuera)."""
+
+    def f(m: FxMarket, p: str) -> list[float]:
+        car, sig = pair_carry_sign(m, p), indicator(*_ohlc(m, p))
+        return [0.0 if sig[t] == -car[t] != 0 else car[t] for t in range(len(car))]
+
+    return f
+
+
 def _carry_vol_target(m: FxMarket) -> dict[str, list[float]]:
     base = _ranking(score_carry)(m)
     rets, _ = simulate(base, currency_returns(m), currency_costs(m))
@@ -388,6 +468,27 @@ CATALOG: list[Strategy] = [
     Strategy("Carry + momentum", "Carry", "currencies", _ranking(score_carry_momentum)),
     Strategy("Carry con control de volatilidad 10 %", "Carry", "currencies", _carry_vol_target),
     Strategy("Valor (paridad del poder adquisitivo, 5 años)", "Valor", "currencies", _ranking(score_value)),
+    # versión 2 del catálogo (2026-12-04): velas (Kaufman) solas y combinadas con el carry
+    Strategy("Velas: envolvente (5 días)", "Velas", "pairs", _per_pair_ohlc(candle_reversal(cd.engulfing))),
+    Strategy("Velas: estrella mañana/tarde (5 días)", "Velas", "pairs", _per_pair_ohlc(candle_reversal(cd.stars))),
+    Strategy(
+        "Velas: martillo / estrella fugaz (5 días)",
+        "Velas",
+        "pairs",
+        _per_pair_ohlc(candle_reversal(cd.hammers)),
+    ),
+    Strategy("Velas: Qstick 8/8 (Chande)", "Velas", "pairs", _per_pair_ohlc(candle_state(cd.qstick))),
+    Strategy("Velas: momentum de cuerpos 14 (70/20)", "Velas", "pairs", _per_pair_ohlc(candle_state(cd.body_momentum))),
+    Strategy("Carry por pares (referencia)", "Velas + carry", "pairs", _per_pair_ohlc(carry_by_pair)),
+    Strategy("Carry con entrada por velas", "Velas + carry", "pairs", _per_pair_ohlc(carry_candle_entry)),
+    Strategy("Carry con alarma de velas", "Velas + carry", "pairs", _per_pair_ohlc(carry_candle_alarm)),
+    Strategy("Carry filtrado por Qstick", "Velas + carry", "pairs", _per_pair_ohlc(carry_filtered(cd.qstick))),
+    Strategy(
+        "Carry filtrado por momentum de cuerpos",
+        "Velas + carry",
+        "pairs",
+        _per_pair_ohlc(carry_filtered(cd.body_momentum)),
+    ),
 ]
 
 
