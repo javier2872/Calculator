@@ -9,6 +9,11 @@ from typing import Any
 from .common import _to_date
 
 
+def _price(x: Any) -> float | None:
+    """Precio como float. IB puede devolver Decimal, que SQLite no sabe guardar."""
+    return float(x) if x is not None else None
+
+
 def adjusted_duration(start: date, today: date) -> str:
     """Duración IB para pedir ADJUSTED_LAST desde `start` hasta hoy.
 
@@ -161,11 +166,11 @@ class IBKRSource:
             rows.append(
                 {
                     "date": d,
-                    "open": bar.open,
-                    "high": bar.high,
-                    "low": bar.low,
-                    "close": bar.close,
-                    "adj_close": adj.close if adj is not None else None,
+                    "open": _price(bar.open),
+                    "high": _price(bar.high),
+                    "low": _price(bar.low),
+                    "close": _price(bar.close),
+                    "adj_close": _price(adj.close) if adj is not None else None,
                     "volume": int(bar.volume) if bar.volume is not None and bar.volume >= 0 else None,
                 }
             )
@@ -203,7 +208,8 @@ class IBKRFxSource(IBKRSource):
                     bars[d] = bar
             cursor -= timedelta(days=360 * self.chunk_years)
         return [
-            {"date": d, "open": b.open, "high": b.high, "low": b.low, "close": b.close} for d, b in sorted(bars.items())
+            {"date": d, "open": _price(b.open), "high": _price(b.high), "low": _price(b.low), "close": _price(b.close)}
+            for d, b in sorted(bars.items())
         ]
 
     def _fx_bars(self, contract, end: date):

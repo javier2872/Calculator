@@ -33,6 +33,9 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 - 2026-12-03 · Primer análisis con 5 monedas (scripts en `research/`): tendencia pierde, reversión gana un poco,
   carry EUR/USD el más estable; nada supera el listón de la suerte. Hipótesis de la libra tras subidas del Ibex.
   Creado el paquete `forex_data` (G10, carry, valor, 24 estrategias, laboratorio).
+- 2026-12-04 · Inflación: códigos FRED nuevos y regla de series caducadas (versión 0.1.1). El primer `fx-backfill`
+  falló al guardar ("type 'decimal.Decimal' is not supported"): IB devuelve precios `Decimal`. Arreglado en `core`
+  (`ibkr.py` los convierte a float); pendiente de que Javier lo confirme con `fx-backfill --pair EURUSD`.
 
 ## Decisiones
 
@@ -55,3 +58,5 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 - El carry de IB real (swaps) puede diferir del diferencial de tipos interbancarios; el coste por par es una
   estimación (`fx_pairs.csv`).
 - En divisas suele usarse apalancamiento: las rentabilidades del laboratorio son sin apalancar (comparar por Sharpe).
+- Fuera del `.venv` de Javier (sin `ib_async`), 2 tests de `core/tests/test_sources.py` fallan al importarlo; en
+  su PC y en la CI pasan. `ruff format --check` marca `ibex/README.md` con versiones nuevas de ruff (sin arreglar).

@@ -1,7 +1,8 @@
 from datetime import date, timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 
-from trading_core.sources import IBKRSource, adjusted_duration
+from trading_core.sources import IBKRFxSource, IBKRSource, adjusted_duration
 
 TODAY = date(2026, 12, 1)
 
@@ -85,3 +86,20 @@ def test_contract_uses_exchange_override():
     src._contract("MT@AEB")
     src._contract("SAN")
     assert seen == [("MT", "AEB"), ("SAN", "BM")]
+
+
+def test_fx_prices_from_decimal_become_float():
+    """IB puede devolver precios Decimal; SQLite solo acepta float."""
+
+    class DecimalIB:
+        def reqHistoricalData(self, contract, **kwargs):
+            d = date(2026, 11, 30)
+            p = Decimal("1.05")
+            return [SimpleNamespace(date=d, open=p, high=p, low=p, close=p)]
+
+    src = IBKRFxSource("h", 1, 1, "BM", pacing_seconds=0, chunk_years=1)
+    src.ib = DecimalIB()
+    src._contract = lambda pair: object()
+    rows = src.fetch_daily("EURUSD", date(2026, 11, 1), date(2026, 12, 1))
+    assert len(rows) == 1
+    assert all(type(rows[0][k]) is float for k in ("open", "high", "low", "close"))

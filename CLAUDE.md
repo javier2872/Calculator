@@ -26,9 +26,13 @@
 - Para refactorizar sin cambiar resultados: guardar antes la salida de los comandos sobre una copia de la base de
   datos y compararla después.
 - Antes de cada commit: ruff, ruff format, mypy y pytest en el proyecto tocado (la CI hace lo mismo en cada push).
+- Cada commit lleva una descripción que explica qué se ha hecho y por qué. Si el cambio afecta al estado, las
+  decisiones o los pendientes de un proyecto, se actualiza su bitácora en el mismo commit.
 
 ## Historial
 
 - 2026-12-03 · El repositorio pasa a tener varios proyectos: ibex-research se mueve a `ibex/` (con `git mv`, mismo
   historial). Antes estaba en la raíz. Después, el código común pasa a `core/` (paquete `trading_core`) y se crea
   el proyecto `forex/` (forex-research).
+- 2026-12-04 · `core`: los precios de IB se convierten a float (IB puede devolver `Decimal`, que SQLite no guarda;
+  hacía fallar `forex-data fx-backfill`). Resultados del Ibex sin cambios (tests golden).
