@@ -3,6 +3,24 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con
 [versionado semántico](https://semver.org/lang/es/).
 
+## [0.2.0] - 2026-12-07
+
+### Añadido
+- `research/laboratorio.py`: laboratorio de estrategias del S&P 500 (fase 3), con las reglas del Ibex fijadas antes
+  de ver resultados. 20 estrategias (tendencia, reversión, volumen, rankings, filtros y estrategia B) más dos
+  referencias (SPY y S&P 500 a partes iguales). Universo con la composición histórica (un valor solo cuenta
+  mientras está en el índice), ejecución al cierre del día siguiente, costes de IB para EE. UU. (0,005 USD por
+  acción, mínimo 1 USD, máximo 1 %, más 2 pb de spread) con 5.000 €, resultado en dólares y en euros (EUR/USD de
+  la base de forex), elección 2018-2021, validación 2022-2026 y Sharpe deflactado.
+- Corrección de datos en el laboratorio: se excluye PARA (IB devolvió precios de otro contrato) y se anulan tres
+  saltos falsos de un día por splits mal ajustados (CMCSA 2017, RJF 2021).
+
+### Resultado
+- Ninguna estrategia supera de forma convincente a comprar y mantener SPY (Sharpe 0,76; 13,5 % anual en USD). La
+  mejor, momentum 6-1, gana más (18,8 % anual) con más riesgo (Sharpe 0,67, caída máxima −40 %) y solo un 88 % de
+  probabilidad de no ser suerte. La estrategia B del Ibex no funciona aquí (1,0 % anual). Las estrategias técnicas
+  valor a valor las hunden los costes con 5.000 €.
+
 ## [0.1.0] - 2026-12-07
 
 ### Añadido

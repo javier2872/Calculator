@@ -2,7 +2,7 @@
 
 Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUDE.md`.
 
-## Estado actual (2026-12-07, versión 0.1.0)
+## Estado actual (2026-12-07, versión 0.2.0)
 
 - Proyecto creado el 2026-12-07 tras aparcar forex: analizar el S&P 500 como se hizo con el Ibex.
 - **Fase 1 hecha:** estructura del proyecto, composición histórica (`load-universe`), descarga de precios
@@ -16,9 +16,14 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   Javier. 23 tickers sospechosos (reutilizados por otra empresa: FB, GME, EMC...), sin efecto porque solo se usa
   cada valor mientras estuvo en el índice.
 
+- **Fase 3 hecha (2026-12-07):** laboratorio en `research/laboratorio.py` (20 estrategias + 2 referencias, reglas
+  fijadas a las 20:40 UTC antes de ejecutar). **Ninguna supera de forma convincente a comprar y mantener SPY**
+  (Sharpe 0,76, 13,5 % anual en USD, 14,8 % en EUR, caída máxima −34 %). Ver "Resultados del laboratorio".
+
 ### Pendientes (en orden)
 
-1. **Fase 3 (Claude):** laboratorio como en el Ibex, en `research/`, sobre una copia de la base.
+1. **Decisión de Javier:** si se quiere seguir el momentum 6-1 en paper trading, tiene que ser como versión nueva
+   y con reglas fijadas antes (no fue la elegida en 2018-2021 y no pasa el Sharpe deflactado).
 2. El mensaje de error de símbolo desconocido de `core` (`ibkr.py`) nombra `ibex-data find-symbol`: hacerlo
    genérico.
 
@@ -33,6 +38,36 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 - 2026-12-07 · Proyecto creado (versión 0.1.0, `trading_core` 0.3.0). `core` añade a `IBKRSource` la moneda
   (USD) y la descarga solo ajustada (una petición por valor: ~2,5 horas en lugar de ~25 con la serie sin ajustar
   año a año). Tests: sp500 8 (cobertura 91 %), core 26, ibex 78 y forex 64, todos en verde.
+- 2026-12-07 · Versión 0.2.0: laboratorio de estrategias (fase 3) en `research/laboratorio.py`, sobre copias de
+  `sp500_data.db` y `fx_data.db`. Ninguna estrategia supera de forma convincente a SPY; la estrategia B no
+  funciona en el S&P 500.
+
+## Resultados del laboratorio (2026-12-07, 5.000 €, con costes de IB, 2018-2026)
+
+| Estrategia | Anual USD | Anual EUR | Sharpe | Caída máx. | Sharpe 18-21 | Sharpe 22-26 | P.real |
+|---|---|---|---|---|---|---|---|
+| SPY (comprar y mantener) | 13,5 % | 14,8 % | 0,76 | −34 % | 0,88 | 0,64 | — |
+| S&P 500 a partes iguales | 11,9 % | 13,3 % | 0,67 | −40 % | 0,75 | 0,60 | — |
+| Momentum 6-1 (10 mejores) | 18,8 % | 20,2 % | 0,67 | −40 % | 0,52 | 0,77 | 88 % |
+| Momentum 12-1 (10 mejores) | 13,8 % | 15,2 % | 0,53 | −51 % | 0,32 | 0,67 | 78 % |
+| Baja volatilidad (10) | 7,3 % | 8,5 % | 0,51 | −32 % | 0,66 | 0,35 | 75 % |
+| Estrategia B (la del Ibex) | 1,0 % | 2,2 % | 0,14 | −41 % | −0,22 | 0,46 | 35 % |
+
+- La elegida con las reglas (mejor en 2018-2021) era baja volatilidad: en 2022-2026 cae al puesto 7 de 20.
+  Ninguna superó a SPY en 2018-2021. Correlación de puestos entre periodos +0,68 (el momentum funciona en los
+  dos; la operativa técnica de corto plazo no).
+- Estrategia B: el filtro de la media 200 la sacaba antes de las recuperaciones rápidas (finales de 2018, 2020) y
+  el control de volatilidad la dejaba al 50 % invertida de media.
+- Técnicas valor a valor (RSI, MACD, Supertrend, OBV, Bollinger, Donchian...): con 5.000 € entre ~500 valores
+  cada posición son ~11 USD y cada orden cuesta el 1 %; sin costes tampoco mejoran a comprar y mantener.
+- Momentum 6-1: 5.000 € → ~25.700 € (SPY ~17.100 €). El +82 % de 2026 viene de memoria y almacenamiento (SNDK,
+  WDC, STX, MU), no de un dato raro.
+- Euro: sumó ~1,3 puntos al año en este periodo (el dólar se revalorizó); en otro periodo puede restar.
+- Umbral de suerte (Sharpe deflactado) con los Sharpe sin costes, como en forex: si no, las estrategias hundidas
+  por los costes lo inflan (salía 1,97).
+- Avisos: cobertura del 89 % (faltan sobre todo los que salieron, lo que favorece a las estrategias); dividendos
+  brutos (la retención del 15 % restaría ~0,2 % al año); salto de MRNA (+177 % el 2026-08-19) sin confirmar, sin
+  efecto en el momentum (no lo tenía ese día).
 
 ## Decisiones
 
@@ -44,14 +79,16 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   NASDAQ) y `prices-backfill --ticker X`.
 - 2026-12-07 · Precios solo ajustados (ADJUSTED_LAST de IB): es lo que usan las estrategias; el último cierre
   ajustado coincide con el real. Sin precios sin ajustar ni datos de calidad de una segunda fuente por ahora.
+- 2026-12-07 · Datos del laboratorio: se excluye PARA (IB devolvió precios de otro contrato: de 113 millones a
+  2 USD) y se anulan tres saltos falsos de un día por splits mal ajustados (CMCSA 2017-02-17 y 2017-02-21, RJF
+  2021-09-22). Los demás saltos grandes son reales (APA y OXY en marzo de 2020, PCG en 2019, GL en 2024).
 - Metodología (la del Ibex): reglas antes de mirar, 2018-2021 para elegir y 2022-2026 para validar, Sharpe
   deflactado con todas las pruebas, costes reales de IB para acciones de EE. UU., y efecto del EUR/USD aparte.
 
 ## Próximos pasos
 
-1. Fase 3: laboratorio con las ~40 estrategias del Ibex (comprar y mantener SPY, momentum 12-1, filtro de media
-   200, control de volatilidad, estrategia B adaptada, reversión, osciladores...), costes de IB para EE. UU.
-   (comisión por acción con mínimo por orden) y resultado en euros.
+1. Javier decide: quedarse con comprar y mantener (SPY o un ETF UCITS equivalente) o probar el momentum 6-1 en
+   paper trading como versión nueva con reglas fijadas antes.
 
 ## Pendientes y avisos
 

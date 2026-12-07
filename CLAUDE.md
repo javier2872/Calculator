@@ -49,3 +49,6 @@
   significación. Siguiente proyecto: S&P 500, con la metodología del Ibex.
 - 2026-12-07 · Proyecto `sp500/` (0.1.0): composición histórica del S&P 500, precios ajustados de IB y carpeta
   `research/`. `core` 0.3.0: `IBKRSource` admite moneda (USD) y descarga solo ajustada.
+- 2026-12-07 · sp500 0.2.0: laboratorio de 20 estrategias con la composición histórica, costes de IB para EE. UU.
+  y resultado en euros. Ninguna supera de forma convincente a comprar y mantener SPY; la estrategia B del Ibex no
+  funciona en el S&P 500.
