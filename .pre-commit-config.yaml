@@ -37,3 +37,9 @@ repos:
         language: system
         files: ^(forex|core)/src/
         pass_filenames: false
+      - id: mypy-sp500
+        name: mypy (sp500)
+        entry: mypy --config-file sp500/pyproject.toml sp500/src/sp500_data
+        language: system
+        files: ^(sp500|core)/src/
+        pass_filenames: false

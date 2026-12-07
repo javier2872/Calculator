@@ -41,6 +41,10 @@ class IBKRSource:
     Requiere `pip install ib_async` y IB Gateway/TWS abierto con sesión iniciada.
     Pide dos series: TRADES (sin ajustar, con volumen, por tramos de 1 año) y ADJUSTED_LAST
     (ajustado, en una sola petición hasta hoy: IB no admite fecha final con esta serie).
+
+    `currency`: moneda de cotización (EUR para el Ibex, USD para EE. UU.). Con `primary_exchange` vacío se deja
+    que IB elija la bolsa (SMART). `adjusted_only=True` pide solo ADJUSTED_LAST (una petición por valor en lugar
+    de una por año): rellena `adj_close` y el volumen, y deja vacíos los precios sin ajustar.
     """
 
     name = "ibkr"
@@ -54,7 +58,11 @@ class IBKRSource:
         primary_exchange: str,
         pacing_seconds: float = 11,
         chunk_years: int = 1,
+        currency: str = "EUR",
+        adjusted_only: bool = False,
     ):
+        self.currency = currency
+        self.adjusted_only = adjusted_only
         self.host = host
         self.port = port
         self.client_id = client_id
@@ -92,7 +100,10 @@ class IBKRSource:
         from ib_async import Stock
 
         symbol, exchange = self._split_symbol(symbol)
-        contract = Stock(symbol, "SMART", "EUR", primaryExchange=exchange)
+        if exchange:
+            contract = Stock(symbol, "SMART", self.currency, primaryExchange=exchange)
+        else:
+            contract = Stock(symbol, "SMART", self.currency)
         qualified = [c for c in self.ib.qualifyContracts(contract) if c is not None]
         if not qualified:
             raise LookupError(
@@ -155,6 +166,8 @@ class IBKRSource:
 
     def fetch_daily(self, symbol: str, start: date, end: date) -> list[dict]:
         contract = self._contract(symbol)
+        if self.adjusted_only:
+            return self._adjusted_rows(contract, start, end)
         trades: dict[date, Any] = {}
         adjusted: dict[date, Any] = {}
         cursor = end
@@ -184,6 +197,22 @@ class IBKRSource:
                 }
             )
         return rows
+
+    def _adjusted_rows(self, contract, start: date, end: date) -> list[dict]:
+        rows = {}
+        for bar in self._adjusted_bars(contract, start):
+            d = _to_date(bar.date)
+            if start <= d <= end:
+                rows[d] = {
+                    "date": d,
+                    "open": None,
+                    "high": None,
+                    "low": None,
+                    "close": None,
+                    "adj_close": _price(bar.close),
+                    "volume": int(bar.volume) if bar.volume is not None and bar.volume >= 0 else None,
+                }
+        return [rows[d] for d in sorted(rows)]
 
 
 class IBKRFxSource(IBKRSource):

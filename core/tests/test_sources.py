@@ -152,3 +152,39 @@ def test_utc_hour_conversions():
     assert _utc_hour(datetime(2026, 12, 4, 9, 0)) == datetime(2026, 12, 4, 9, 0)
     assert _utc_hour("1764838800") == datetime(2025, 12, 4, 9, 0)
     assert _utc_hour(date(2026, 12, 4)) is None
+
+
+def test_usd_stocks_only_adjusted_series():
+    """S&P 500: moneda USD y solo ADJUSTED_LAST (una petición por valor)."""
+    ib = FakeIB()
+    src = IBKRSource("h", 1, 1, "", pacing_seconds=0, currency="USD", adjusted_only=True)
+    src.ib = ib
+    src._contract = lambda symbol: object()
+    rows = src.fetch_daily("AAPL", date.today() - timedelta(days=30), date.today())
+    assert [c[0] for c in ib.calls] == ["ADJUSTED_LAST"]
+    assert len(rows) == 1 and rows[0]["adj_close"] == 10 and rows[0]["close"] is None
+    assert type(rows[0]["adj_close"]) is float
+
+
+def test_contract_uses_currency_and_smart_without_primary_exchange(monkeypatch):
+    import sys
+    import types
+
+    made = []
+
+    class Stock:
+        def __init__(self, symbol, exchange, currency, **kw):
+            made.append((symbol, exchange, currency, kw))
+
+    monkeypatch.setitem(sys.modules, "ib_async", types.SimpleNamespace(Stock=Stock))
+
+    class QualIB(FakeIB):
+        def qualifyContracts(self, c):
+            return [c]
+
+    src = IBKRSource("h", 1, 1, "", pacing_seconds=0, currency="USD")
+    src.ib = QualIB()
+    src._contract("BRK B")
+    assert made[-1] == ("BRK B", "SMART", "USD", {})
+    src._contract("AAPL@NASDAQ")
+    assert made[-1] == ("AAPL", "SMART", "USD", {"primaryExchange": "NASDAQ"})

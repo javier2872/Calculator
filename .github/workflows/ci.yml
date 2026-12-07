@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [core, ibex, forex]
+        project: [core, ibex, forex, sp500]
         os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.12"]
     defaults:

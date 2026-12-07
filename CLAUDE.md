@@ -8,6 +8,7 @@
   los tests de todos los proyectos.
 - `ibex/` · ibex-research: ver `ibex/CLAUDE.md`.
 - `forex/` · forex-research: ver `forex/CLAUDE.md`. **Aparcado desde el 2026-12-07** (no hay estrategia válida).
+- `sp500/` · sp500-research: ver `sp500/CLAUDE.md`. Creado el 2026-12-07 (S&P 500 con la metodología del Ibex).
 
 ## Entorno de trabajo
 
@@ -46,3 +47,5 @@
   y por horas. Ninguna funciona; el carry sigue siendo lo único que gana con costes.
 - 2026-12-07 · Forex aparcado: tras 74 estrategias y el análisis de ciclos, solo el carry gana con costes y sin
   significación. Siguiente proyecto: S&P 500, con la metodología del Ibex.
+- 2026-12-07 · Proyecto `sp500/` (0.1.0): composición histórica del S&P 500, precios ajustados de IB y carpeta
+  `research/`. `core` 0.3.0: `IBKRSource` admite moneda (USD) y descarga solo ajustada.

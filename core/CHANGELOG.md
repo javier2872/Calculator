@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## [0.3.0] - 2026-12-07
+
+### Añadido
+- `IBKRSource`: parámetros `currency` (EUR por defecto; USD para EE. UU.) y `adjusted_only` (solo la serie
+  ADJUSTED_LAST: una petición por valor en lugar de una por año, para descargar ~750 valores del S&P 500 en
+  unas 2-3 horas en vez de ~25). Con `primary_exchange` vacío, IB elige la bolsa (SMART). El Ibex no cambia.
+
 ## [0.2.0] - 2026-12-07
 
 ### Añadido
