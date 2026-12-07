@@ -3,10 +3,19 @@
 from __future__ import annotations
 
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from .common import _to_date
+
+
+def _utc_hour(x: Any) -> datetime | None:
+    """Fecha y hora de una vela de IB en UTC sin zona (None si es una fecha sin hora)."""
+    if isinstance(x, datetime):
+        return (x.astimezone(timezone.utc) if x.tzinfo else x).replace(tzinfo=None)
+    if isinstance(x, str) and x.isdigit() and len(x) >= 9:  # segundos desde 1970 (formatDate=2 en bruto)
+        return datetime.fromtimestamp(int(x), timezone.utc).replace(tzinfo=None)
+    return None
 
 
 def _price(x: Any) -> float | None:
@@ -178,7 +187,7 @@ class IBKRSource:
 
 
 class IBKRFxSource(IBKRSource):
-    """Histórico diario de divisas (IDEALPRO). Sin volumen; precios MIDPOINT.
+    """Histórico de divisas (IDEALPRO): diario y horario. Sin volumen; precios MIDPOINT.
 
     El par se pide como Forex(símbolo=base, moneda=quote), p. ej. EUR + USD.
     Comprueba que tu cuenta tiene permiso para EUR/CNH antes de la descarga completa.
@@ -211,6 +220,52 @@ class IBKRFxSource(IBKRSource):
             {"date": d, "open": _price(b.open), "high": _price(b.high), "low": _price(b.low), "close": _price(b.close)}
             for d, b in sorted(bars.items())
         ]
+
+    def fetch_hourly(self, pair: str, start: datetime, end: datetime, chunk_days: int = 30) -> list[dict]:
+        """Velas de 1 hora (UTC) entre `start` y `end`, pedidas por tramos de `chunk_days` días.
+
+        Precios MIDPOINT (open, high, low, close) y, de las velas BID_ASK, el spread medio de la hora:
+        IB da en BID_ASK la apertura como bid medio y el cierre como ask medio, así que spread = cierre − apertura.
+        """
+        contract = self._contract(pair)
+        mid: dict[datetime, Any] = {}
+        spread: dict[datetime, float] = {}
+        cursor = end
+        while cursor > start:
+            for bar in self._hourly_bars(contract, cursor, chunk_days, "MIDPOINT"):
+                ts = _utc_hour(bar.date)
+                if ts is not None and start <= ts <= end:
+                    mid[ts] = bar
+            for bar in self._hourly_bars(contract, cursor, chunk_days, "BID_ASK"):
+                ts = _utc_hour(bar.date)
+                bid, ask = _price(bar.open), _price(bar.close)
+                if ts is not None and bid and ask and ask >= bid:
+                    spread[ts] = ask - bid
+            cursor -= timedelta(days=chunk_days)
+        return [
+            {
+                "ts": ts.strftime("%Y-%m-%dT%H:%M"),
+                "open": _price(b.open),
+                "high": _price(b.high),
+                "low": _price(b.low),
+                "close": _price(b.close),
+                "spread": spread.get(ts),
+            }
+            for ts, b in sorted(mid.items())
+        ]
+
+    def _hourly_bars(self, contract, end: datetime, chunk_days: int, what: str):
+        bars = self.ib.reqHistoricalData(
+            contract,
+            endDateTime=end.replace(tzinfo=timezone.utc),
+            durationStr=f"{chunk_days} D",
+            barSizeSetting="1 hour",
+            whatToShow=what,
+            useRTH=False,
+            formatDate=2,  # fechas en UTC
+        )
+        time.sleep(self.pacing_seconds)
+        return bars or []
 
     def _fx_bars(self, contract, end: date):
         bars = self.ib.reqHistoricalData(

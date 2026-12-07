@@ -5,6 +5,8 @@ Uso:
     forex-data load-reference                                # monedas (con series de FRED) y pares
     forex-data fx-backfill [--years 10] [--pair EURUSD]      # precios diarios desde IB (Gateway abierto)
     forex-data fx-update   [--pair EURUSD]                   # incremental
+    forex-data fx-backfill-hourly [--years 5] [--pair EURUSD]  # velas de 1 hora con spread (lento: límites de IB)
+    forex-data fx-update-hourly   [--pair EURUSD]             # velas de 1 hora, incremental
     forex-data import-fx-csv --pair EURUSD --file eurusd.csv  # columnas: date,open,high,low,close
     forex-data macro-update [--code RATE_USD]                # tipos de interés e inflación desde FRED
     forex-data import-macro-csv --code RATE_JPY --file jp.csv  # columnas: date,value

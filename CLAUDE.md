@@ -36,3 +36,5 @@
   el proyecto `forex/` (forex-research).
 - 2026-12-04 · `core`: los precios de IB se convierten a float (IB puede devolver `Decimal`, que SQLite no guarda;
   hacía fallar `forex-data fx-backfill`). Resultados del Ibex sin cambios (tests golden).
+- 2026-12-07 · `core` 0.2.0: velas de 1 hora de divisas desde IB (`fetch_hourly`) para el laboratorio horario de
+  forex. Tests de los tres proyectos en verde.

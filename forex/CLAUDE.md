@@ -2,7 +2,7 @@
 
 Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUDE.md`.
 
-## Estado actual (2026-12-04, versión 0.3.0)
+## Estado actual (2026-12-07, versión 0.4.0)
 
 - Proyecto creado en `forex/` del repo Calculator; usa `trading_core` (`../core`).
 - **Datos completos desde el 2026-12-04** en `data/fx_data.db` (PC de Javier):
@@ -17,9 +17,16 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   Con 5.000 € desde enero de 2018 (sin apalancar, con costes): carry por pares 6.201 €, carry GARCH 6.311 €.
   Detalle en "Historial de sesiones".
 
+- **Laboratorio por horas en marcha (2026-12-07).** Fase 1 hecha (0.4.0): descarga de velas de 1 hora con spread
+  (`fx-backfill-hourly`, tabla `fx_hourly`). Faltan los datos (fase 2) y el laboratorio horario (fase 3).
+
 ### Pendientes (en orden)
 
-1. Decidir con Javier el siguiente paso (ver "Próximos pasos"): no hay ninguna estrategia candidata.
+1. **Fase 2 (Javier):** con IB Gateway paper abierto, `forex-data fx-backfill-hourly --pair EURUSD` para probar y
+   después `forex-data fx-backfill-hourly` (9 pares × 61 tramos × 2 peticiones ≈ 3-4 horas por los límites de IB).
+   Comprobar con `forex-data status` horas y spread medio por par.
+2. **Fase 3 (Claude):** motor horario y laboratorio con costes reales de IB, con las reglas fijadas el 2026-12-07
+   (ver "Decisiones"), sobre una copia de la base.
 
 ## Cómo retomar el trabajo
 
@@ -55,6 +62,9 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   - Que Qstick y momentum de cuerpos pierdan tanto apunta a que en divisas las velas funcionan al revés
     (reversión). NO se puede probar invirtiéndolas con estos mismos datos (sería ajustar a lo ya visto):
     hipótesis para comprobar en otro mercado (Ibex) o con datos nuevos.
+- 2026-12-07 · Javier quiere probar forex por horas (y preguntó por tic: descartado, ver "Decisiones"). Fase 1:
+  `core` 0.2.0 con `fetch_hourly` (MIDPOINT + BID_ASK de IB, UTC, tramos de 30 días) y forex 0.4.0 con la tabla
+  `fx_hourly` y los comandos `fx-backfill-hourly` y `fx-update-hourly`. Tests: core 24, ibex 78, forex 38.
 - 2026-12-04 · Hipótesis de las velas al revés probada en el Ibex (prueba independiente; reglas fijadas antes en
   `research/velas_ibex_reglas.md`, script `research/velas_ibex.py`): **rechazada**. Con costes, Qstick invertido
   Sharpe −1,35 y momentum de cuerpos invertido −0,54, negativos antes y después de 2022. Sin costes, en el Ibex
@@ -73,6 +83,18 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Decisiones
 
+- 2026-12-07 · Operar a tic: descartado. Compite con firmas de alta frecuencia (latencia), el spread y la
+  comisión mínima de IB superan la ganancia por operación, y el histórico de tics de IB es muy lento de bajar.
+- 2026-12-07 · Laboratorio por horas, reglas fijadas ANTES de tener los datos:
+  - Motor: decisión al cierre de la hora h, se opera en la hora siguiente; ~6.200 horas de mercado al año; carry
+    solo si la posición sigue abierta en el cambio de día de las 17:00 de Nueva York.
+  - Costes de IB: medio spread real de cada hora + comisión 0,2 pb con mínimo de 2 USD por orden + 1,5 pb si la
+    orden es menor de 25.000 USD (lote impar). Escenarios: 5.000 € sin apalancar y órdenes de 25.000 USD.
+  - Estrategias: (1) ruptura del rango 00-07 UTC entre 07 y 12 UTC, cierre a las 16 UTC; (2) reversión tras una
+    hora mayor de 3 veces su volatilidad de 2 semanas, 4 horas; (3) Bollinger 20 h y 2 desviaciones, salida en la
+    media; (4) cruce de medias de 20 y 100 horas, largo y corto.
+  - Elección con la primera mitad del periodo y validación con la segunda; listón de la suerte con todas las
+    pruebas de forex (38 + 4).
 - 2026-12-03 · Universo: G10 sin CNH (se puede añadir con una línea en cada CSV).
 - 2026-12-03 · Tipos: interbancario a 3 meses de la OCDE para todas las monedas (misma definición, comparables).
 - 2026-12-03 · Datos mensuales con 2 meses de retraso y trimestrales con 4, para no usar datos no publicados.

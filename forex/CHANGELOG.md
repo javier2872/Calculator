@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## [0.4.0] - 2026-12-07
+
+### Añadido
+- Datos horarios (fase 1 del laboratorio por horas): tabla `fx_hourly` (velas de 1 hora en UTC con spread medio
+  de la hora) y comandos `fx-backfill-hourly [--years 5] [--pair]` y `fx-update-hourly`. Usa
+  `trading_core` 0.2.0 (`fetch_hourly`). `status` muestra horas descargadas y spread medio por par.
+
 ## [0.3.0] - 2026-12-04
 
 ### Añadido

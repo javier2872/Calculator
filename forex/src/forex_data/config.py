@@ -15,6 +15,8 @@ PACING_SECONDS = 11  # pausa entre peticiones históricas (límites de IB)
 CHUNK_YEARS = 1
 HISTORY_YEARS = 10
 UPDATE_OVERLAP_DAYS = 7
+HOURLY_YEARS = 5  # velas de 1 hora: años que descarga fx-backfill-hourly
+HOURLY_CHUNK_DAYS = 30  # días por petición a IB (dos peticiones por tramo: MIDPOINT y BID_ASK)
 
 # --- Moneda de referencia para calcular el valor de cada moneda y los cruces ---
 ANCHOR = "USD"

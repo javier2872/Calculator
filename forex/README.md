@@ -31,6 +31,9 @@ forex-data load-reference      # 10 monedas (con sus series de FRED) y 9 pares
 forex-data macro-update        # tipos e inflación desde FRED
 forex-data fx-backfill --pair EURUSD   # prueba con un par (IB Gateway paper abierto, puerto 4002)
 forex-data fx-backfill         # los 9 pares (lento por los límites de IB)
+forex-data fx-backfill-hourly --pair EURUSD   # velas de 1 hora con spread: prueba con un par
+forex-data fx-backfill-hourly  # los 9 pares, 5 años: varias horas por los límites de IB (puede quedarse corriendo)
+forex-data fx-update-hourly    # horas nuevas desde la última descarga
 forex-data status
 forex-data lab                 # todas las estrategias
 forex-data positions --strategy "Carry + momentum"

@@ -3,4 +3,4 @@
 Indicadores, base de datos SQLite, fuentes de datos (IB, FRED, MetalCharts, CSV) y métricas de backtest.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
