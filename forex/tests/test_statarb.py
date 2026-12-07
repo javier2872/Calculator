@@ -81,7 +81,7 @@ def test_garch_scale_bounded_and_no_lookahead():
 def test_catalog_v3_strategies_run(filled):
     m = load_market(filled)
     names = [s.name for s in catalog.CATALOG if s.family == "Libros"]
-    assert len(names) == 4 and len(catalog.CATALOG) == 38
+    assert len(names) == 4 and len(catalog.CATALOG) == 43
     for s in catalog.CATALOG:
         if s.family != "Libros":
             continue

@@ -34,7 +34,7 @@ forex-data fx-backfill         # los 9 pares (lento por los límites de IB)
 forex-data fx-backfill-hourly --pair EURUSD   # velas de 1 hora con spread: prueba con un par
 forex-data fx-backfill-hourly  # los 9 pares, 5 años: varias horas por los límites de IB (puede quedarse corriendo)
 forex-data fx-update-hourly    # horas nuevas desde la última descarga
-forex-data lab-hourly          # 26 estrategias por horas con costes reales de IB (3 escenarios, ~1 minuto)
+forex-data lab-hourly          # 31 estrategias por horas con costes reales de IB (3 escenarios, ~1-2 minutos)
 forex-data status
 forex-data lab                 # todas las estrategias
 forex-data positions --strategy "Carry + momentum"

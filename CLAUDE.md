@@ -42,3 +42,5 @@
   dinero, incluso con órdenes de 25.000 USD; forex por horas descartado.
 - 2026-12-07 · forex 0.6.0: laboratorio por horas con 26 estrategias (RSI, MACD, Ichimoku, velas, carry y
   combinaciones). Solo el carry gana con costes reales; lo que opera a menudo pierde.
+- 2026-12-07 · forex 0.7.0: soportes y resistencias (pivotes, horizontales, Fibonacci, números redondos) en diario
+  y por horas. Ninguna funciona; el carry sigue siendo lo único que gana con costes.

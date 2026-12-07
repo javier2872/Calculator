@@ -8,8 +8,8 @@ Fuentes: Kaufman (tendencia, osciladores), Hilpisch (medias 42/252, reversión),
 Kaufman cap. 3 (patrones de velas, ver `candles.py`), Liu (*Quantitative Trading Strategies*: pairs trading,
 momentum de 6 meses, cruce 3/20) y Kissell (*Algorithmic Trading Methods*: GARCH), ver `statarb.py`.
 
-Versión del catálogo: 3 (2026-12-04). La 1 tenía las 24 primeras; la 2 añade 10 de velas y velas + carry;
-la 3 añade 4 de los libros de Liu y Kissell.
+Versión del catálogo: 4 (2026-12-07). La 1 tenía las 24 primeras; la 2 añade 10 de velas y velas + carry;
+la 3 añade 4 de los libros de Liu y Kissell; la 4 añade 5 de soportes y resistencias (ver `levels.py`).
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from trading_core.indicators import macd, rsi, sma
 from .. import config
 from ..market import FxMarket
 from . import candles as cd
+from . import levels as lv
 from . import statarb
 from .engine import currency_costs, currency_returns, pair_returns, simulate, vol_scale
 
@@ -438,6 +439,24 @@ def carry_filtered(indicator):
     return f
 
 
+# ------------------------------------------------------------------ soportes y resistencias (catálogo 4)
+SR_LOOKBACK_DAYS = 20
+
+
+def sr_rule(name: str):
+    """Regla de levels.py sobre las velas diarias del par."""
+
+    def f(m: FxMarket, p: str) -> list[float]:
+        o, h, lo, c = _ohlc(m, p)
+        if name == "horizontal":
+            return lv.horizontal_levels(o, h, lo, c, m.dates, SR_LOOKBACK_DAYS)
+        if name == "round":
+            return lv.round_numbers(o, h, lo, c, m.dates, lv.round_step(p))
+        return getattr(lv, name)(o, h, lo, c, m.dates)
+
+    return f
+
+
 # ------------------------------------------------------------------ libros de Liu y Kissell (catálogo 3)
 # Parejas con vínculo económico, elegidas antes de mirar resultados: vecinos (AUD/NZD, NOK/SEK), refugio europeo
 # (EUR/CHF) y materias primas (CAD/NOK por el petróleo, AUD/CAD).
@@ -523,6 +542,12 @@ CATALOG: list[Strategy] = [
     Strategy("Momentum entre monedas 6 meses (Liu)", "Libros", "currencies", _ranking(score_momentum(126, 0))),
     Strategy("Cruce de medias 3/20 (Liu)", "Libros", "pairs", _per_pair(trend_cross(3, 20))),
     Strategy("Carry con control de volatilidad GARCH (Kissell)", "Libros", "currencies", _carry_garch_target),
+    # versión 4 del catálogo (2026-12-07): soportes y resistencias
+    Strategy("Pivotes diarios: rebote en S1/R1", "Soportes", "pairs", _per_pair_ohlc(sr_rule("pivot_rebound"))),
+    Strategy("Pivotes diarios: ruptura de R1/S1", "Soportes", "pairs", _per_pair_ohlc(sr_rule("pivot_breakout"))),
+    Strategy("Soportes y resistencias horizontales (20 d)", "Soportes", "pairs", _per_pair_ohlc(sr_rule("horizontal"))),
+    Strategy("Retroceso de Fibonacci 61,8 %", "Soportes", "pairs", _per_pair_ohlc(sr_rule("fibonacci"))),
+    Strategy("Números redondos (,00 y ,50)", "Soportes", "pairs", _per_pair_ohlc(sr_rule("round"))),
 ]
 
 

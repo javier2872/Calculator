@@ -158,9 +158,9 @@ def test_lab_hourly_command(tmp_path, monkeypatch, capsys):
 
 def test_catalog_v2_has_all_requested_strategies():
     names = [n for n, _, _ in hourly.STRATEGIES]
-    assert len(names) == 26 and len(set(names)) == 26
+    assert len(names) == 31 and len(set(names)) == 31
     fams = {f for _, f, _ in hourly.STRATEGIES}
-    assert fams == {"Intradía", "Indicadores", "Velas", "Carry", "Combinadas"}
+    assert fams == {"Intradía", "Indicadores", "Velas", "Carry", "Combinadas", "Soportes"}
     for wanted in (
         "RSI 14",
         "MACD",

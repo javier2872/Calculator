@@ -2,7 +2,7 @@
 
 Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUDE.md`.
 
-## Estado actual (2026-12-07, versión 0.6.0)
+## Estado actual (2026-12-07, versión 0.7.0)
 
 - Proyecto creado en `forex/` del repo Calculator; usa `trading_core` (`../core`).
 - **Datos completos desde el 2026-12-04** en `data/fx_data.db` (PC de Javier):
@@ -17,6 +17,9 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   Con 5.000 € desde enero de 2018 (sin apalancar, con costes): carry por pares 6.201 €, carry GARCH 6.311 €.
   Detalle en "Historial de sesiones".
 
+- **Soportes y resistencias (2026-12-07): no funcionan ni en diario ni por horas** (pivotes, niveles
+  horizontales, Fibonacci, números redondos). Catálogo diario versión 4 (43 estrategias, listón 0,88); por horas,
+  31 estrategias; listón total con 74 pruebas de forex.
 - **Laboratorio por horas (2026-12-07, 26 estrategias, listón con 64 pruebas): solo el carry gana con costes
   reales.** Carry por pares: Sharpe 0,48 con 5.000 € (5.000 € → 5.681 € en 5 años; 6 órdenes al año). Todo lo
   que opera a menudo (RSI, MACD, Ichimoku, velas, combinaciones) pierde, porque hace cientos o miles de órdenes
@@ -93,6 +96,18 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
     y sus combinaciones, negativos también sin costes.
   - Conclusión: por horas, lo único que funciona es lo que apenas opera (el carry). Los filtros horarios mejoran
     algo el carry en bruto, pero sus 900-2.300 órdenes al año cuestan más de lo que ganan.
+- 2026-12-07 · Soportes y resistencias (versión 0.7.0; Javier pregunta si se habían aplicado: solo de forma
+  dinámica, con Donchian, Bollinger, la nube de Ichimoku, Supertrend y el rango asiático). Cinco reglas clásicas
+  fijadas antes de mirar (ver "Decisiones"), en diario y por horas, sobre una copia de la base:
+  - Diario (2018-2026; listón 0,88 con 43): horizontales −0,08, ruptura de pivotes −0,58, Fibonacci −0,75,
+    números redondos −0,82, rebote en pivotes −1,12. Todas negativas antes y después de 2022 (salvo horizontales
+    antes, 0,04). Carry por pares sigue siendo la mejor (0,52, 14 %).
+  - Por horas, con 5.000 €: de −9 a −35 (de 1.400 a 10.300 órdenes al año). Con 25.000 USD por par: de −0,54 a
+    −9,7. Sin costes: rebote en pivotes 0,36 (0,64 antes y 0,00 después), horizontales 0,19, números redondos
+    0,10, Fibonacci −0,05, ruptura de pivotes −0,51; ninguna significativa (≤ 6 %).
+  - Conclusión: los soportes y resistencias clásicos no anticipan la dirección en el G10; se descartan.
+  - Durante la programación, un test mostró que la primera definición de swing descartaba los dobles techos y
+    suelos (dos máximos iguales). Se corrigió antes de ejecutar nada con datos reales.
 - 2026-12-04 · Hipótesis de las velas al revés probada en el Ibex (prueba independiente; reglas fijadas antes en
   `research/velas_ibex_reglas.md`, script `research/velas_ibex.py`): **rechazada**. Con costes, Qstick invertido
   Sharpe −1,35 y momentum de cuerpos invertido −0,54, negativos antes y después de 2022. Sin costes, en el Ibex
@@ -111,6 +126,14 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Decisiones
 
+- 2026-12-07 · Soportes y resistencias, reglas fijadas antes de ver resultados (`strategies/levels.py`, las
+  mismas funciones en diario y por horas): pivotes del día anterior (P, R1, S1, R2, S2 clásicos); rebote: toca S1 y
+  cierra encima → largo, sale en P o bajo S2 (simétrico en R1); ruptura: cierre fuera de R1/S1, sale al cruzar P.
+  Swings: supera a las 3 velas anteriores y no es superado por las 3 siguientes; se conocen 3 velas después.
+  Tolerancia: mitad del rango medio de 14 velas. Horizontales (20 días o 480 horas): niveles con 2 o más giros a
+  menos de una tolerancia; rebote o ruptura, posición hasta la señal contraria. Fibonacci: 61,8 % del último
+  tramo entre giros, objetivo el extremo del tramo y stop en el 100 %, una entrada por tramo. Números redondos
+  (0,0050; 0,50 con yen): rebote al tocar el nivel, salida a medio paso a favor o en contra.
 - 2026-12-07 · Laboratorio por horas, versión 2, reglas fijadas antes de ver resultados: las funciones diarias de
   `catalog.py` y `candles.py` sin cambios, sobre velas de 1 hora (RSI 14 30/70, MACD 12/26/9, Ichimoku 9/26/52,
   estocástico 14 20/80, velas de Kaufman con giros mantenidos 5 horas, Qstick 8/8, momentum de cuerpos 14);
@@ -143,9 +166,9 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Próximos pasos
 
-Hecho hasta el 2026-12-07: datos del G10 (diarios y por horas), laboratorio diario (38 estrategias), libra, velas
-(también en el Ibex), libros y laboratorio por horas (26 estrategias). Nada supera el listón; el carry es lo único
-que gana con costes reales, en diario y por horas. Opciones:
+Hecho hasta el 2026-12-07: datos del G10 (diarios y por horas), laboratorio diario (43 estrategias), libra, velas
+(también en el Ibex), libros, laboratorio por horas (31 estrategias) y soportes y resistencias. Nada supera el
+listón; el carry es lo único que gana con costes reales, en diario y por horas. Opciones:
 
 1. Carry como único candidato razonable: rentabilidad baja sin apalancamiento y sin significación estadística.
    Para darle valor haría falta más historia (FRED tiene tipos desde los años 90; IB solo da 10 años de precios).
@@ -153,6 +176,9 @@ que gana con costes reales, en diario y por horas. Opciones:
 3. Aparcar forex y seguir con el Ibex.
 4. Pairs trading con más señales: la regla del libro (cointegración en el último año) casi nunca se cumple en
    divisas. Una versión nueva (p. ej., ventana más larga) sería otra prueba y subiría el listón.
+5. Parte A propuesta el 2026-12-07 y aún no hecha: análisis espectral (Fourier, *Quantitative Finance* cap. 5)
+   de rentabilidades y volatilidad, frente a datos barajados, para ver si hay ciclos reales en el tiempo. En forex
+   no hay volumen ni tics (IB no los da para divisas); para volumen haría falta otro mercado (futuros del euro).
 
 ## Pendientes y avisos
 

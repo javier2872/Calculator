@@ -27,6 +27,7 @@ from . import config
 from .market import load_market
 from .strategies import candles as cd
 from .strategies import catalog as ct
+from .strategies import levels as lv
 
 COMMISSION_BP = 0.2
 MIN_COMMISSION_USD = 2.0
@@ -305,10 +306,28 @@ def daily_trend_rsi_entry(m: HourlyMarket, p: str) -> list[float]:
     return out
 
 
+SR_LOOKBACK_HOURS = 480  # 20 días de horas de mercado
+
+
+def sr_rule(name: str):
+    """Regla de soportes y resistencias de levels.py sobre las velas de 1 hora (pivotes del día UTC anterior)."""
+
+    def f(m: HourlyMarket, p: str) -> list[float]:
+        o, hi, lo, c = _ohlc(m, p)
+        days = [x[:10] for x in m.hours]
+        if name == "horizontal":
+            return lv.horizontal_levels(o, hi, lo, c, days, SR_LOOKBACK_HOURS)
+        if name == "round":
+            return lv.round_numbers(o, hi, lo, c, days, lv.round_step(p))
+        return getattr(lv, name)(o, hi, lo, c, days)
+
+    return f
+
+
 _rsi, _macd, _ichi = _c(ct.rev_rsi14), _c(ct.trend_macd), _c(ct.trend_ichimoku)
 _stoch, _boll = _c(ct.rev_stochastic), _c(ct.rev_bollinger)
 
-# (nombre, familia, regla). Versión 1: las 4 primeras. Versión 2: las 22 siguientes.
+# (nombre, familia, regla). Versión 1: las 4 primeras. Versión 2: las 22 siguientes. Versión 3: 5 de soportes.
 STRATEGIES: list[tuple[str, str, Callable[[HourlyMarket, str], list[float]]]] = [
     ("Ruptura del rango asiático (Londres)", "Intradía", london_breakout),
     ("Reversión tras hora extrema (3σ, 4 h)", "Intradía", extreme_reversal),
@@ -336,6 +355,12 @@ STRATEGIES: list[tuple[str, str, Callable[[HourlyMarket, str], list[float]]]] = 
     ("Velas confirmadas por Ichimoku", "Combinadas", candles_confirmed(_ichi)),
     ("Carry + MACD + Ichimoku", "Combinadas", carry_filtered(_macd, _ichi)),
     ("Tendencia diaria + entrada RSI horaria", "Combinadas", daily_trend_rsi_entry),
+    # versión 3 (2026-12-07): soportes y resistencias
+    ("Pivotes diarios: rebote en S1/R1", "Soportes", sr_rule("pivot_rebound")),
+    ("Pivotes diarios: ruptura de R1/S1", "Soportes", sr_rule("pivot_breakout")),
+    ("Soportes y resistencias horizontales (480 h)", "Soportes", sr_rule("horizontal")),
+    ("Retroceso de Fibonacci 61,8 %", "Soportes", sr_rule("fibonacci")),
+    ("Números redondos (,00 y ,50)", "Soportes", sr_rule("round")),
 ]
 
 

@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## [0.7.0] - 2026-12-07
+
+### Añadido
+- Soportes y resistencias (`strategies/levels.py`), en diario (catálogo versión 4, 43 estrategias) y por horas
+  (31 estrategias): pivotes del día anterior (rebote en S1/R1 y ruptura de R1/S1), niveles horizontales a partir
+  de máximos y mínimos de giro tocados dos o más veces, retroceso de Fibonacci del 61,8 % y números redondos
+  (cada 0,0050; 0,50 en los pares con yen). Reglas fijadas antes de ver resultados.
+
 ## [0.6.0] - 2026-12-07
 
 ### Añadido
