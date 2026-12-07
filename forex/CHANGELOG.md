@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## [0.5.0] - 2026-12-07
+
+### Añadido
+- Laboratorio por horas (`hourly.py`, comando `lab-hourly [--capital 5000]`): motor horario (decisión al cierre de
+  la hora, se opera al cierre de la siguiente), costes de IB por orden (medio spread real de la hora + 0,2 pb con
+  mínimo de 2 USD + 1,5 pb en lote impar < 25.000 USD), carry en el cambio de día de las 22:00 UTC y 4 estrategias
+  intradía con reglas fijadas antes de tener los datos. Tres escenarios: capital en euros sin apalancar, 25.000 USD
+  por par y sin costes (diagnóstico). Sharpe deflactado con todas las pruebas de forex (38 diarias + 4).
+
 ## [0.4.0] - 2026-12-07
 
 ### Añadido

@@ -115,31 +115,6 @@ def last_fx_date(conn: sqlite3.Connection, pair_id: int, source: str) -> str | N
     ).fetchone()["d"]
 
 
-def upsert_fx_hourly(conn: sqlite3.Connection, pair_id: int, rows: Iterable[dict], source: str) -> int:
-    now = utc_now()
-    data = [
-        (pair_id, r["ts"], r.get("open"), r.get("high"), r.get("low"), r.get("close"), r.get("spread"), source, now)
-        for r in rows
-        if r.get("close")
-    ]
-    conn.executemany(
-        """INSERT INTO fx_hourly (pair_id, ts, open, high, low, close, spread, source, fetched_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(pair_id, ts, source) DO UPDATE SET open = excluded.open, high = excluded.high,
-               low = excluded.low, close = excluded.close, spread = excluded.spread,
-               fetched_at = excluded.fetched_at""",
-        data,
-    )
-    conn.commit()
-    return len(data)
-
-
-def last_fx_ts(conn: sqlite3.Connection, pair_id: int, source: str) -> str | None:
-    return conn.execute(
-        "SELECT MAX(ts) AS t FROM fx_hourly WHERE pair_id = ? AND source = ?", (pair_id, source)
-    ).fetchone()["t"]
-
-
 def upsert_macro_obs(conn: sqlite3.Connection, series_id: int, rows: Iterable[tuple], source: str) -> int:
     now = utc_now()
     data = [(series_id, iso_date(d), float(v), source, now) for d, v in rows if v is not None]

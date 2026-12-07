@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .. import config
+from .. import config, hourly
 from ..market import load_market
 from ..strategies import catalog, lab
 
@@ -11,9 +11,11 @@ def register(sub) -> dict:
     p = sub.add_parser("lab")
     p.add_argument("--from", dest="start", default=config.EVAL_START)
     p.add_argument("--split", default=config.SPLIT_DATE)
+    p = sub.add_parser("lab-hourly", help="laboratorio por horas con costes reales de IB")
+    p.add_argument("--capital", type=float, default=5000.0, help="capital en euros del primer escenario")
     p = sub.add_parser("positions")
     p.add_argument("--strategy", required=True, help="nombre (o parte del nombre) de la estrategia")
-    return {"lab": run_lab, "positions": positions}
+    return {"lab": run_lab, "lab-hourly": run_lab_hourly, "positions": positions}
 
 
 def _pct(v, width=8):
@@ -87,3 +89,35 @@ def positions(conn, args):
         x = w[k][-1]
         side = "largo" if x > 0 else ("corto" if x < 0 else "-")
         print(f"  {k:8s} {x:>8.1%}  {side}")
+
+
+def run_lab_hourly(conn, args):
+    m = hourly.load_hourly_market(conn)
+    if not m.hours:
+        print("No hay velas de 1 hora: ejecuta fx-backfill-hourly.")
+        return 1
+    daily = load_market(conn)
+    trials = []
+    if daily.dates:  # las 38 estrategias diarias cuentan en el listón de la suerte
+        trials = [s for s in (lab._daily_sharpe(r.rets) for r in lab.evaluate(daily)) if s is not None]
+    rows = hourly.evaluate_hourly(m, trials, args.capital)
+    days = sorted({h[:10] for h in m.hours})
+    print(f"Datos por horas: {m.hours[0]} -> {m.hours[-1]} UTC · {len(m.pairs)} pares · {len(m.hours)} horas")
+    print(f"Elección hasta {days[len(days) // 2]} y validación después. Listón con {len(trials) + 4} pruebas de forex.")
+    print("Costes IB: medio spread real + 0,2 pb (mínimo 2 USD por orden) + 1,5 pb si la orden < 25.000 USD.")
+    for scen in dict.fromkeys(r.scenario for r in rows):
+        print(f"\n== {scen}")
+        print(
+            f"{'':40}{'Anual':>8}{'Vol.':>7}{'Sharpe':>8}{'CaídaMáx':>10}{'Sh antes':>9}{'Sh desp.':>9}"
+            f"{'P.real':>8}{'Órd./año':>10}{'Coste/año':>10}{'5.000 €':>10}"
+        )
+        for r in sorted((x for x in rows if x.scenario == scen), key=lambda x: -(x.sharpe or -9)):
+            prob = f"{r.prob_real:>8.0%}" if r.prob_real is not None else f"{'-':>8}"
+            print(
+                f"{r.name[:40]:40}{_pct(r.cagr)}{r.vol:>7.1%}{_num(r.sharpe)}{_pct(r.mdd, 10)}"
+                f"{_num(r.sharpe_in, 9)}{_num(r.sharpe_out, 9)}{prob}{r.orders_year:>10,.0f}"
+                f"{r.cost_year:>10.1%}{r.final_5000:>10,.0f}"
+            )
+    print("\nRentabilidades sobre el capital total, sin apalancar (25.000 USD por par = 225.000 USD en 9 pares).")
+    print("Investigación con datos históricos, no una recomendación de inversión.")
+    return 0

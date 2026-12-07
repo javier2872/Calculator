@@ -38,3 +38,5 @@
   hacía fallar `forex-data fx-backfill`). Resultados del Ibex sin cambios (tests golden).
 - 2026-12-07 · `core` 0.2.0: velas de 1 hora de divisas desde IB (`fetch_hourly`) para el laboratorio horario de
   forex. Tests de los tres proyectos en verde.
+- 2026-12-07 · forex 0.5.0: laboratorio por horas con costes reales de IB. Las 4 estrategias intradía pierden
+  dinero, incluso con órdenes de 25.000 USD; forex por horas descartado.

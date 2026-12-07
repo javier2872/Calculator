@@ -12,6 +12,7 @@ Uso:
     forex-data import-macro-csv --code RATE_JPY --file jp.csv  # columnas: date,value
     forex-data status
     forex-data lab [--from 2018-01-01] [--split 2022-01-01]  # todas las estrategias, misma metodología que el Ibex
+    forex-data lab-hourly [--capital 5000]                 # 4 estrategias por horas con costes reales de IB
     forex-data positions --strategy "Carry + momentum"       # pesos que toca tener hoy
 """
 

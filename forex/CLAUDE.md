@@ -2,7 +2,7 @@
 
 Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUDE.md`.
 
-## Estado actual (2026-12-07, versión 0.4.0)
+## Estado actual (2026-12-07, versión 0.5.0)
 
 - Proyecto creado en `forex/` del repo Calculator; usa `trading_core` (`../core`).
 - **Datos completos desde el 2026-12-04** en `data/fx_data.db` (PC de Javier):
@@ -17,16 +17,15 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   Con 5.000 € desde enero de 2018 (sin apalancar, con costes): carry por pares 6.201 €, carry GARCH 6.311 €.
   Detalle en "Historial de sesiones".
 
-- **Laboratorio por horas en marcha (2026-12-07).** Fase 1 hecha (0.4.0): descarga de velas de 1 hora con spread
-  (`fx-backfill-hourly`, tabla `fx_hourly`). Faltan los datos (fase 2) y el laboratorio horario (fase 3).
+- **Laboratorio por horas (2026-12-07): las 4 estrategias PIERDEN con costes reales**, también con órdenes de
+  25.000 USD. Sin costes, la mejor tiene Sharpe 0,24 (10 %): la ventaja bruta es menor que lo que cuesta operar.
+  Datos horarios en `fx_hourly`: 9 pares, 2021-12-07 → 2026-12-07 (unas 31.100 horas por par). Detalle en
+  "Historial de sesiones". Forex por horas descartado (ver "Decisiones").
 
 ### Pendientes (en orden)
 
-1. **Fase 2 (Javier):** con IB Gateway paper abierto, `forex-data fx-backfill-hourly --pair EURUSD` para probar y
-   después `forex-data fx-backfill-hourly` (9 pares × 61 tramos × 2 peticiones ≈ 3-4 horas por los límites de IB).
-   Comprobar con `forex-data status` horas y spread medio por par.
-2. **Fase 3 (Claude):** motor horario y laboratorio con costes reales de IB, con las reglas fijadas el 2026-12-07
-   (ver "Decisiones"), sobre una copia de la base.
+1. Decidir con Javier el siguiente paso (ver "Próximos pasos"): en forex no hay estrategia candidata ni diaria ni
+   por horas; la estrategia B del Ibex sigue en paper trading.
 
 ## Cómo retomar el trabajo
 
@@ -65,6 +64,18 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 - 2026-12-07 · Javier quiere probar forex por horas (y preguntó por tic: descartado, ver "Decisiones"). Fase 1:
   `core` 0.2.0 con `fetch_hourly` (MIDPOINT + BID_ASK de IB, UTC, tramos de 30 días) y forex 0.4.0 con la tabla
   `fx_hourly` y los comandos `fx-backfill-hourly` y `fx-update-hourly`. Tests: core 24, ibex 78, forex 38.
+- 2026-12-07 · Fase 2 (Javier): `fx-backfill-hourly` sin errores, 279.875 velas (9 pares, 5 años). Calidad: sin
+  velas incoherentes ni huecos salvo festivos; spread mediano EUR/USD 0,19 pb, resto de principales 0,3-0,7 pb,
+  NOK y SEK 2,6-3 pb (12-14 pb a las 22:00 UTC, el cambio de día).
+- 2026-12-07 · Fase 3: laboratorio por horas (versión 0.5.0, `lab-hourly`, copia de la base; elección hasta
+  2024-06-09 y validación después; listón con 42 pruebas). Sharpe con costes / sin costes:
+  - Con 5.000 € sin apalancar (~600 USD por par): pérdidas enormes. El mínimo de 2 USD por orden es ~33 pb:
+    cruce 20/100 h −4,9 (5.000 € → 747 €), hora extrema −12,2, ruptura de Londres −22,2, Bollinger −28,5
+    (costes del 30 % al 170 % del capital al año; entre 750 y 4.400 órdenes al año).
+  - Con 25.000 USD por par (sin lote impar): todas negativas, de −0,93 a −1,36 (costes del 2 al 7 % al año).
+  - Sin costes (diagnóstico): ruptura de Londres 0,24, Bollinger 0,22, hora extrema 0,21, cruce −0,61; ninguna
+    estable antes y después de 2024 ni significativa (probabilidad real ≤ 10 %).
+  - Conclusión: por horas, la ventaja bruta (≈ 0,3-0,8 % al año) es mucho menor que lo que cuesta operar.
 - 2026-12-04 · Hipótesis de las velas al revés probada en el Ibex (prueba independiente; reglas fijadas antes en
   `research/velas_ibex_reglas.md`, script `research/velas_ibex.py`): **rechazada**. Con costes, Qstick invertido
   Sharpe −1,35 y momentum de cuerpos invertido −0,54, negativos antes y después de 2022. Sin costes, en el Ibex
@@ -83,6 +94,9 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Decisiones
 
+- 2026-12-07 · Forex por horas: descartado con los datos. Con costes reales de IB pierden las 4 estrategias, con
+  5.000 € y con 25.000 USD por par. Si se retoma, sería con otras reglas (versión nueva, sube el listón) y
+  asumiendo que los costes son el obstáculo principal.
 - 2026-12-07 · Operar a tic: descartado. Compite con firmas de alta frecuencia (latencia), el spread y la
   comisión mínima de IB superan la ganancia por operación, y el histórico de tics de IB es muy lento de bajar.
 - 2026-12-07 · Laboratorio por horas, reglas fijadas ANTES de tener los datos:
@@ -104,8 +118,8 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Próximos pasos
 
-Hecho el 2026-12-04: datos del G10, laboratorio, libra, velas (también en el Ibex) y libros. Nada supera el
-listón. Opciones:
+Hecho hasta el 2026-12-07: datos del G10 (diarios y por horas), laboratorio diario (38 estrategias), libra, velas
+(también en el Ibex), libros y laboratorio por horas (4 estrategias). Nada supera el listón. Opciones:
 
 1. Carry como único candidato razonable: rentabilidad baja sin apalancamiento y sin significación estadística.
    Para darle valor haría falta más historia (FRED tiene tipos desde los años 90; IB solo da 10 años de precios).
