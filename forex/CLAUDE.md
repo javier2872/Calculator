@@ -4,6 +4,10 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Estado actual (2026-12-07, versión 0.7.0)
 
+- **PROYECTO APARCADO (2026-12-07).** Tras 74 estrategias (43 diarias y 31 por horas) y el análisis de ciclos,
+  Javier decide dejar forex: no hay estrategia válida. Lo único que gana con costes reales es el carry, sin base
+  estadística suficiente. El trabajo sigue en el proyecto `sp500/` (ver `../CLAUDE.md`).
+
 - Proyecto creado en `forex/` del repo Calculator; usa `trading_core` (`../core`).
 - **Datos completos desde el 2026-12-04** en `data/fx_data.db` (PC de Javier):
   - Precios IB (`fx-backfill`): los 9 pares del G10, 2.594 días cada uno, del 2016-12-05 al 2026-12-04.
@@ -29,8 +33,7 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ### Pendientes (en orden)
 
-1. Decidir con Javier el siguiente paso (ver "Próximos pasos"): en forex no hay estrategia candidata ni diaria ni
-   por horas; la estrategia B del Ibex sigue en paper trading.
+Ninguno: proyecto aparcado. Si se retoma, ver "Próximos pasos".
 
 ## Cómo retomar el trabajo
 
@@ -96,6 +99,18 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
     y sus combinaciones, negativos también sin costes.
   - Conclusión: por horas, lo único que funciona es lo que apenas opera (el carry). Los filtros horarios mejoran
     algo el carry en bruto, pero sus 900-2.300 órdenes al año cuestan más de lo que ganan.
+- 2026-12-07 · Parte A, análisis de ciclos (`research/ciclos.py`, copia de la base; reglas fijadas antes: pico
+  del espectro frente al percentil 99 de 200 barajados, hora del día y día de la semana con Kruskal-Wallis y
+  estabilidad entre mitades, retardos de Fibonacci 8-144 frente a retardos de control):
+  - Dirección: ningún ciclo supera al azar en ningún par (pico/azar 0,45-0,94). La hora del día no es estable
+    entre mitades (correlación de −0,29 a 0,25) y las diferencias son de ±1 pb, menos que el spread. Día de la
+    semana: solo USD/JPY, lo esperable por azar.
+  - Retardos de Fibonacci: 1 de 63 significativos por horas (control: 2 de 63) y 0 en diario. No tienen nada
+    especial.
+  - Volatilidad: ciclo de 24 horas muy fuerte (10-74 veces el azar) y estable (0,94-0,99). Más movimiento a las
+    13-14 UTC (13 pb por hora), menos a las 21 UTC (4,6 pb), cuando el spread es 7 veces mayor (3,1 pb). En
+    diario, la volatilidad cambia por épocas, no por ciclos.
+  - Conclusión: hay ritmo en cuánto se mueve, no en hacia dónde. Solo útil para operar en horas baratas.
 - 2026-12-07 · Soportes y resistencias (versión 0.7.0; Javier pregunta si se habían aplicado: solo de forma
   dinámica, con Donchian, Bollinger, la nube de Ichimoku, Supertrend y el rango asiático). Cinco reglas clásicas
   fijadas antes de mirar (ver "Decisiones"), en diario y por horas, sobre una copia de la base:
@@ -126,6 +141,8 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Decisiones
 
+- 2026-12-07 · **Forex aparcado** por decisión de Javier: ninguna estrategia técnica funciona (diario, horas,
+  velas, soportes, combinaciones, ciclos); solo el carry gana con costes, sin significación. Se pasa al S&P 500.
 - 2026-12-07 · Soportes y resistencias, reglas fijadas antes de ver resultados (`strategies/levels.py`, las
   mismas funciones en diario y por horas): pivotes del día anterior (P, R1, S1, R2, S2 clásicos); rebote: toca S1 y
   cierra encima → largo, sale en P o bajo S2 (simétrico en R1); ruptura: cierre fuera de R1/S1, sale al cruzar P.
@@ -166,19 +183,14 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Próximos pasos
 
-Hecho hasta el 2026-12-07: datos del G10 (diarios y por horas), laboratorio diario (43 estrategias), libra, velas
-(también en el Ibex), libros, laboratorio por horas (31 estrategias) y soportes y resistencias. Nada supera el
-listón; el carry es lo único que gana con costes reales, en diario y por horas. Opciones:
+Proyecto aparcado el 2026-12-07. Hecho: datos del G10 (diarios y por horas), laboratorio diario (43 estrategias),
+libra, velas (también en el Ibex), libros, laboratorio por horas (31), soportes y resistencias, y ciclos. Si se
+retoma, por orden de interés:
 
-1. Carry como único candidato razonable: rentabilidad baja sin apalancamiento y sin significación estadística.
-   Para darle valor haría falta más historia (FRED tiene tipos desde los años 90; IB solo da 10 años de precios).
-2. Combinar carry de divisas con la estrategia B del Ibex como diversificación (comprobar la correlación).
-3. Aparcar forex y seguir con el Ibex.
-4. Pairs trading con más señales: la regla del libro (cointegración en el último año) casi nunca se cumple en
-   divisas. Una versión nueva (p. ej., ventana más larga) sería otra prueba y subiría el listón.
-5. Parte A propuesta el 2026-12-07 y aún no hecha: análisis espectral (Fourier, *Quantitative Finance* cap. 5)
-   de rentabilidades y volatilidad, frente a datos barajados, para ver si hay ciclos reales en el tiempo. En forex
-   no hay volumen ni tics (IB no los da para divisas); para volumen haría falta otro mercado (futuros del euro).
+1. Carry, el único candidato: más historia (FRED tiene tipos desde los años 90; IB solo da 10 años de precios) y
+   combinarlo con la estrategia B del Ibex o con el S&P 500 como diversificación (comprobar la correlación).
+2. Ejecutar en las horas de spread bajo (13-16 UTC) y nunca hacia las 21-22 UTC.
+3. Pairs trading con una ventana más larga (versión nueva; sube el listón).
 
 ## Pendientes y avisos
 
