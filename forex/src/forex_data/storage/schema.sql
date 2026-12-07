@@ -24,6 +24,21 @@ CREATE TABLE IF NOT EXISTS fx_daily (
     PRIMARY KEY (pair_id, date, source)
 );
 
+-- Velas de 1 hora (hora de inicio en UTC, 'AAAA-MM-DDTHH:MM'). Precios MIDPOINT; spread = ask medio − bid medio
+-- de la hora (velas BID_ASK de IB). Tabla separada de fx_daily: el análisis diario no cambia.
+CREATE TABLE IF NOT EXISTS fx_hourly (
+    pair_id    INTEGER NOT NULL REFERENCES fx_pairs(id),
+    ts         TEXT NOT NULL,
+    open       REAL,
+    high       REAL,
+    low        REAL,
+    close      REAL,
+    spread     REAL,
+    source     TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (pair_id, ts, source)
+);
+
 -- Tipos de interés (kind = 'rate', % anual) e inflación (kind = 'cpi', índice) de cada moneda.
 CREATE TABLE IF NOT EXISTS macro_series (
     id          INTEGER PRIMARY KEY,
