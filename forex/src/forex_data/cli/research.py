@@ -103,18 +103,20 @@ def run_lab_hourly(conn, args):
     rows = hourly.evaluate_hourly(m, trials, args.capital)
     days = sorted({h[:10] for h in m.hours})
     print(f"Datos por horas: {m.hours[0]} -> {m.hours[-1]} UTC · {len(m.pairs)} pares · {len(m.hours)} horas")
-    print(f"Elección hasta {days[len(days) // 2]} y validación después. Listón con {len(trials) + 4} pruebas de forex.")
+    n = len(trials) + len(hourly.STRATEGIES)
+    print(f"Elección hasta {days[len(days) // 2]} y validación después. Listón con {n} pruebas de forex.")
     print("Costes IB: medio spread real + 0,2 pb (mínimo 2 USD por orden) + 1,5 pb si la orden < 25.000 USD.")
-    for scen in dict.fromkeys(r.scenario for r in rows):
+    print("P.real: listón de la suerte con los Sharpe sin costes de todas las pruebas (igual en los 3 escenarios).")
+    for scen, _ in hourly.scenarios(m, args.capital):
         print(f"\n== {scen}")
         print(
-            f"{'':40}{'Anual':>8}{'Vol.':>7}{'Sharpe':>8}{'CaídaMáx':>10}{'Sh antes':>9}{'Sh desp.':>9}"
+            f"{'':52}{'Anual':>8}{'Vol.':>7}{'Sharpe':>8}{'CaídaMáx':>10}{'Sh antes':>9}{'Sh desp.':>9}"
             f"{'P.real':>8}{'Órd./año':>10}{'Coste/año':>10}{'5.000 €':>10}"
         )
         for r in sorted((x for x in rows if x.scenario == scen), key=lambda x: -(x.sharpe or -9)):
             prob = f"{r.prob_real:>8.0%}" if r.prob_real is not None else f"{'-':>8}"
             print(
-                f"{r.name[:40]:40}{_pct(r.cagr)}{r.vol:>7.1%}{_num(r.sharpe)}{_pct(r.mdd, 10)}"
+                f"{(r.family + ' · ' + r.name)[:52]:52}{_pct(r.cagr)}{r.vol:>7.1%}{_num(r.sharpe)}{_pct(r.mdd, 10)}"
                 f"{_num(r.sharpe_in, 9)}{_num(r.sharpe_out, 9)}{prob}{r.orders_year:>10,.0f}"
                 f"{r.cost_year:>10.1%}{r.final_5000:>10,.0f}"
             )

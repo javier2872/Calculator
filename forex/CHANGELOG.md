@@ -1,5 +1,20 @@
 # Historial de cambios
 
+## [0.6.0] - 2026-12-07
+
+### Añadido
+- Laboratorio por horas, versión 2 (a petición de Javier): 22 estrategias más (26 en total), con las mismas reglas
+  que el laboratorio diario aplicadas a velas de 1 hora: RSI 14, MACD 12/26/9, Ichimoku, estocástico; patrones de
+  velas (envolvente, estrellas, martillo, Qstick, momentum de cuerpos); carry por pares, carry con entrada por
+  velas y carry filtrado por RSI, MACD, Ichimoku o Bollinger; y combinaciones (RSI + MACD, MACD + Ichimoku,
+  RSI + Ichimoku, velas confirmadas por MACD o por Ichimoku, carry + MACD + Ichimoku, y tendencia diaria con
+  entrada RSI horaria). La salida muestra la familia de cada estrategia.
+
+### Cambiado
+- `lab-hourly`: el listón de la suerte se calcula con los Sharpe SIN costes de todas las pruebas, igual en los tres
+  escenarios. Con costes, las reglas que operan miles de veces llegan a Sharpe −30 e inflaban la dispersión, de
+  modo que la probabilidad real salía 0 % incluso para el carry.
+
 ## [0.5.0] - 2026-12-07
 
 ### Añadido

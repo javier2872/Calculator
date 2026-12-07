@@ -40,3 +40,5 @@
   forex. Tests de los tres proyectos en verde.
 - 2026-12-07 · forex 0.5.0: laboratorio por horas con costes reales de IB. Las 4 estrategias intradía pierden
   dinero, incluso con órdenes de 25.000 USD; forex por horas descartado.
+- 2026-12-07 · forex 0.6.0: laboratorio por horas con 26 estrategias (RSI, MACD, Ichimoku, velas, carry y
+  combinaciones). Solo el carry gana con costes reales; lo que opera a menudo pierde.

@@ -115,7 +115,7 @@ def test_strategies_do_not_look_ahead():
         {"EURUSD": hi[:cut] + [x * 1.05 for x in hi[cut:]]},
         {"EURUSD": lo[:cut] + [x * 1.05 for x in lo[cut:]]},
     )
-    for name, fn in hourly.STRATEGIES:
+    for name, _, fn in hourly.STRATEGIES:
         assert fn(base, "EURUSD")[:cut] == fn(bumped, "EURUSD")[:cut], name
 
 
@@ -154,3 +154,63 @@ def test_lab_hourly_command(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "5,000 € sin apalancar" in out and "25.000 USD por par" in out and "Sin costes" in out
     assert out.count("Ruptura del rango asiático") == 3
+
+
+def test_catalog_v2_has_all_requested_strategies():
+    names = [n for n, _, _ in hourly.STRATEGIES]
+    assert len(names) == 26 and len(set(names)) == 26
+    fams = {f for _, f, _ in hourly.STRATEGIES}
+    assert fams == {"Intradía", "Indicadores", "Velas", "Carry", "Combinadas"}
+    for wanted in (
+        "RSI 14",
+        "MACD",
+        "Ichimoku",
+        "Estocástico",
+        "envolvente",
+        "Qstick",
+        "Carry por pares",
+        "Carry + MACD + Ichimoku",
+        "Tendencia diaria",
+    ):
+        assert any(wanted in n for n in names), wanted
+
+
+def test_carry_filters_and_agreement():
+    hs = hours_from("2026-12-01T00:00", 4)
+    m = market({"EURUSD": [1.0] * 4}, hs, carry=-0.0001)  # EUR paga menos que USD: el carry va en corto
+    assert hourly.carry_by_pair(m, "EURUSD") == [-1.0] * 4
+
+    def against(m, p):
+        return [0.0, 1.0, -1.0, 1.0]  # +1 va en contra del carry (corto)
+
+    assert hourly.carry_filtered(against)(m, "EURUSD") == [-1.0, 0.0, -1.0, 0.0]
+
+    def a(m, p):
+        return [1.0, 1.0, -1.0, 0.0]
+
+    def b(m, p):
+        return [1.0, -1.0, -1.0, 1.0]
+
+    assert hourly.agree(a, b)(m, "EURUSD") == [1.0, 0.0, -1.0, 0.0]
+
+
+def test_daily_trend_rsi_entry_only_buys_in_uptrend():
+    n = 24 * 80
+    hs = hours_from("2026-08-01T00:00", n)
+    c = [1.0 + 0.0004 * (i // 24) + (-0.004 if i % 24 in (10, 11, 12) else 0.0) for i in range(n)]  # sube cada día
+    pos = hourly.daily_trend_rsi_entry(market({"EURUSD": c}, hs), "EURUSD")
+    assert any(x > 0 for x in pos) and all(x >= 0 for x in pos)
+
+
+def test_all_strategies_run_on_small_market():
+    n = 24 * 70
+    hs = hours_from("2026-08-01T00:00", n)
+    c = [1.1 * (1 + 0.003 * math.sin(i / 9)) for i in range(n)]
+    o = [c[0]] + c[:-1]
+    hi = [max(a, b) * 1.0004 for a, b in zip(o, c)]
+    lo = [min(a, b) * 0.9996 for a, b in zip(o, c)]
+    m = market({"EURUSD": c}, hs, {"EURUSD": hi}, {"EURUSD": lo}, carry=0.0001)
+    m.open = {"EURUSD": o}
+    for name, _, fn in hourly.STRATEGIES:
+        pos = fn(m, "EURUSD")
+        assert len(pos) == n and set(pos) <= {-1.0, 0.0, 1.0}, name

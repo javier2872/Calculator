@@ -2,7 +2,7 @@
 
 Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUDE.md`.
 
-## Estado actual (2026-12-07, versión 0.5.0)
+## Estado actual (2026-12-07, versión 0.6.0)
 
 - Proyecto creado en `forex/` del repo Calculator; usa `trading_core` (`../core`).
 - **Datos completos desde el 2026-12-04** en `data/fx_data.db` (PC de Javier):
@@ -17,10 +17,12 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   Con 5.000 € desde enero de 2018 (sin apalancar, con costes): carry por pares 6.201 €, carry GARCH 6.311 €.
   Detalle en "Historial de sesiones".
 
-- **Laboratorio por horas (2026-12-07): las 4 estrategias PIERDEN con costes reales**, también con órdenes de
-  25.000 USD. Sin costes, la mejor tiene Sharpe 0,24 (10 %): la ventaja bruta es menor que lo que cuesta operar.
-  Datos horarios en `fx_hourly`: 9 pares, 2021-12-07 → 2026-12-07 (unas 31.100 horas por par). Detalle en
-  "Historial de sesiones". Forex por horas descartado (ver "Decisiones").
+- **Laboratorio por horas (2026-12-07, 26 estrategias, listón con 64 pruebas): solo el carry gana con costes
+  reales.** Carry por pares: Sharpe 0,48 con 5.000 € (5.000 € → 5.681 € en 5 años; 6 órdenes al año). Todo lo
+  que opera a menudo (RSI, MACD, Ichimoku, velas, combinaciones) pierde, porque hace cientos o miles de órdenes
+  al año. Sin costes hay algo de ventaja bruta (tendencia diaria + RSI horario 0,92, 50 %; carry filtrado por
+  RSI o Bollinger ~0,72), pero los costes se la comen. Ninguna llega al 95 %. Datos en `fx_hourly`: 9 pares,
+  2021-12-07 → 2026-12-07. Detalle en "Historial de sesiones".
 
 ### Pendientes (en orden)
 
@@ -76,6 +78,21 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   - Sin costes (diagnóstico): ruptura de Londres 0,24, Bollinger 0,22, hora extrema 0,21, cruce −0,61; ninguna
     estable antes y después de 2024 ni significativa (probabilidad real ≤ 10 %).
   - Conclusión: por horas, la ventaja bruta (≈ 0,3-0,8 % al año) es mucho menor que lo que cuesta operar.
+- 2026-12-07 · Laboratorio por horas, versión 2 (forex 0.6.0). Javier señala, con razón, que la versión 1 no
+  probaba lo mismo que el diario: RSI, MACD, Ichimoku, carry ni velas. Se añaden 22 estrategias con las reglas del
+  diario en velas de 1 hora, más combinaciones fijadas antes de ver resultados (ver "Decisiones"). Corrección de
+  medida: el listón de la suerte usa los Sharpe sin costes (con costes, Sharpe de −30 inflaban la dispersión y
+  daban 0 % a todo). Resultados (copia de la base; Sharpe; P.real con 64 pruebas):
+  - 5.000 € sin apalancar: solo el carry por pares gana (0,48, 14 %; 2,1 % anual, caída −6,6 %; 5.000 € →
+    5.681 €: 2022 +3,5 %, 2023 +0,2 %, 2024 +7,3 %, 2025 −2,5 %, 2026 +4,8 %). Las otras 25, de −4,9 a −37
+    (de 750 a 12.000 órdenes al año; costes del 31 % al 500 % del capital al año).
+  - 25.000 USD por par: carry por pares 0,53 (17 %), carry filtrado por RSI 0,42 (11 %), tendencia diaria + RSI
+    horario 0,21; el resto negativo.
+  - Sin costes: tendencia diaria + RSI horario 0,92 (1,14 antes y 0,64 después; 50 %; solo 1,5 % anual),
+    carry filtrado por Bollinger 0,73, carry filtrado por RSI 0,72, carry 0,53, RSI 0,41. MACD, Ichimoku, velas
+    y sus combinaciones, negativos también sin costes.
+  - Conclusión: por horas, lo único que funciona es lo que apenas opera (el carry). Los filtros horarios mejoran
+    algo el carry en bruto, pero sus 900-2.300 órdenes al año cuestan más de lo que ganan.
 - 2026-12-04 · Hipótesis de las velas al revés probada en el Ibex (prueba independiente; reglas fijadas antes en
   `research/velas_ibex_reglas.md`, script `research/velas_ibex.py`): **rechazada**. Con costes, Qstick invertido
   Sharpe −1,35 y momentum de cuerpos invertido −0,54, negativos antes y después de 2022. Sin costes, en el Ibex
@@ -94,9 +111,17 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 
 ## Decisiones
 
-- 2026-12-07 · Forex por horas: descartado con los datos. Con costes reales de IB pierden las 4 estrategias, con
-  5.000 € y con 25.000 USD por par. Si se retoma, sería con otras reglas (versión nueva, sube el listón) y
-  asumiendo que los costes son el obstáculo principal.
+- 2026-12-07 · Laboratorio por horas, versión 2, reglas fijadas antes de ver resultados: las funciones diarias de
+  `catalog.py` y `candles.py` sin cambios, sobre velas de 1 hora (RSI 14 30/70, MACD 12/26/9, Ichimoku 9/26/52,
+  estocástico 14 20/80, velas de Kaufman con giros mantenidos 5 horas, Qstick 8/8, momentum de cuerpos 14);
+  carry por pares (signo del diferencial de tipos), carry con entrada por envolventes y estrellas a su favor, y
+  carry fuera del par mientras RSI, MACD, Ichimoku o Bollinger vayan en contra. Combinaciones: confirmación (todas
+  en el mismo sentido) de RSI > 50 / < 50 con MACD y con Ichimoku, MACD + Ichimoku, velas solo en el sentido de
+  MACD o de Ichimoku, carry + MACD + Ichimoku, y tendencia diaria (cierre frente a media de 50 días, del día
+  anterior) con entrada horaria RSI < 30 / > 70 y salida en 50.
+- 2026-12-07 · Forex por horas: las estrategias que operan a menudo quedan descartadas (versión 1: las 4 intradía;
+  versión 2: indicadores, velas y combinaciones). Solo el carry gana con costes reales, y apenas opera: por horas
+  no mejora al carry diario. Si se retoma, sería con reglas que operen poco (versión nueva, sube el listón).
 - 2026-12-07 · Operar a tic: descartado. Compite con firmas de alta frecuencia (latencia), el spread y la
   comisión mínima de IB superan la ganancia por operación, y el histórico de tics de IB es muy lento de bajar.
 - 2026-12-07 · Laboratorio por horas, reglas fijadas ANTES de tener los datos:
@@ -119,7 +144,8 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 ## Próximos pasos
 
 Hecho hasta el 2026-12-07: datos del G10 (diarios y por horas), laboratorio diario (38 estrategias), libra, velas
-(también en el Ibex), libros y laboratorio por horas (4 estrategias). Nada supera el listón. Opciones:
+(también en el Ibex), libros y laboratorio por horas (26 estrategias). Nada supera el listón; el carry es lo único
+que gana con costes reales, en diario y por horas. Opciones:
 
 1. Carry como único candidato razonable: rentabilidad baja sin apalancamiento y sin significación estadística.
    Para darle valor haría falta más historia (FRED tiene tipos desde los años 90; IB solo da 10 años de precios).

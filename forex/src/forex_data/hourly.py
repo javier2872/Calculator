@@ -7,9 +7,11 @@ Reglas fijadas el 2026-12-07, antes de tener los datos (ver CLAUDE.md, "Decision
   2 USD por orden + 1,5 pb más si la orden es menor de 25.000 USD (lote impar). Cada par lleva 1/N del capital.
 - Carry: se cobra o se paga una vez al día, en el cambio de día de Nueva York (22:00 UTC aprox.), si la posición
   sigue abierta en esa hora: (tipo de la base − tipo de la quote) / 252.
-- Estrategias: (1) ruptura del rango 00-07 UTC entre 07 y 12 UTC, cierre a las 16 UTC; (2) reversión tras una hora
-  mayor de 3 veces su volatilidad de 2 semanas, 4 horas; (3) Bollinger 20 h y 2 desviaciones, salida en la media;
-  (4) cruce de medias de 20 y 100 horas, en largo y en corto.
+- Estrategias versión 1: (1) ruptura del rango 00-07 UTC entre 07 y 12 UTC, cierre a las 16 UTC; (2) reversión
+  tras una hora mayor de 3 veces su volatilidad de 2 semanas, 4 horas; (3) Bollinger 20 h y 2 desviaciones, salida
+  en la media; (4) cruce de medias de 20 y 100 horas, en largo y en corto.
+- Versión 2 (2026-12-07, a petición de Javier): las reglas diarias de RSI, MACD, Ichimoku, estocástico, velas y
+  carry aplicadas a velas de 1 hora, y combinaciones fijadas antes de ver resultados (ver STRATEGIES).
 """
 
 from __future__ import annotations
@@ -19,10 +21,12 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from trading_core.indicators import sma
+from trading_core.indicators import rsi, sma
 
 from . import config
 from .market import load_market
+from .strategies import candles as cd
+from .strategies import catalog as ct
 
 COMMISSION_BP = 0.2
 MIN_COMMISSION_USD = 2.0
@@ -178,11 +182,160 @@ def ma_cross(m: HourlyMarket, p: str) -> list[float]:
     return [0.0 if f[t] is None or s[t] is None else (1.0 if f[t] > s[t] else -1.0) for t in range(len(c))]
 
 
-STRATEGIES: list[tuple[str, Callable[[HourlyMarket, str], list[float]]]] = [
-    ("Ruptura del rango asiático (Londres)", london_breakout),
-    ("Reversión tras hora extrema (3σ, 4 h)", extreme_reversal),
-    ("Bollinger 20 h, 2σ (reversión)", bollinger_reversion),
-    ("Cruce de medias 20/100 h", ma_cross),
+# ------------------------------------------------------------------ versión 2 (2026-12-07): indicadores, velas,
+# carry y combinaciones. Las MISMAS reglas que el laboratorio diario (funciones de catalog.py y candles.py),
+# aplicadas a velas de 1 hora. Fijadas antes de ver resultados.
+REVERSAL_HOLD_HOURS = 5  # patrones de giro de velas: 5 horas (en diario eran 5 días)
+DAILY_TREND_DAYS = 50  # combinación con tendencia diaria: media de 50 cierres diarios
+
+
+def _c(fn):
+    """Regla diaria de catalog.py (precio de cierre) aplicada a las velas de 1 hora."""
+
+    def f(m: HourlyMarket, p: str) -> list[float]:
+        return fn(m.close[p], m.hours)
+
+    return f
+
+
+def _ohlc(m: HourlyMarket, p: str):
+    return m.open[p], m.high[p], m.low[p], m.close[p]
+
+
+def candle_reversal(pattern):
+    def f(m: HourlyMarket, p: str) -> list[float]:
+        return cd.hold(pattern(*_ohlc(m, p)), REVERSAL_HOLD_HOURS)
+
+    return f
+
+
+def candle_state(indicator):
+    def f(m: HourlyMarket, p: str) -> list[float]:
+        return indicator(*_ohlc(m, p))
+
+    return f
+
+
+def _reversals(m: HourlyMarket, p: str) -> list[float]:
+    return cd.combine(cd.engulfing(*_ohlc(m, p)), cd.stars(*_ohlc(m, p)))
+
+
+def carry_sign(m: HourlyMarket, p: str) -> list[float]:
+    """+1 si el par cobra carry en largo, −1 si lo cobra en corto, 0 sin tipos."""
+    return [0.0 if x == 0 else (1.0 if x > 0 else -1.0) for x in m.carry[p]]
+
+
+def carry_by_pair(m: HourlyMarket, p: str) -> list[float]:
+    return carry_sign(m, p)
+
+
+def carry_candle_entry(m: HourlyMarket, p: str) -> list[float]:
+    car, ev = carry_sign(m, p), _reversals(m, p)
+    return cd.hold([e if e != 0 and e == car[t] else 0.0 for t, e in enumerate(ev)], REVERSAL_HOLD_HOURS)
+
+
+def carry_filtered(*rules):
+    """Carry por par, fuera de ese par mientras alguna de las reglas vaya en contra del carry."""
+
+    def f(m: HourlyMarket, p: str) -> list[float]:
+        car = carry_sign(m, p)
+        sigs = [rule(m, p) for rule in rules]
+        return [0.0 if any(s[t] == -car[t] != 0 for s in sigs) else car[t] for t in range(len(car))]
+
+    return f
+
+
+def agree(*rules):
+    """Combinación por confirmación: largo si todas las reglas dicen largo, corto si todas dicen corto."""
+
+    def f(m: HourlyMarket, p: str) -> list[float]:
+        sigs = [rule(m, p) for rule in rules]
+        out = []
+        for t in range(len(m.hours)):
+            xs = [s[t] for s in sigs]
+            out.append(1.0 if all(x > 0 for x in xs) else (-1.0 if all(x < 0 for x in xs) else 0.0))
+        return out
+
+    return f
+
+
+def rsi_side(m: HourlyMarket, p: str) -> list[float]:
+    """RSI 14 como confirmación de tendencia: +1 por encima de 50, −1 por debajo."""
+    r = rsi(m.close[p], 14)
+    return [0.0 if x is None else (1.0 if x > 50 else (-1.0 if x < 50 else 0.0)) for x in r]
+
+
+def candles_confirmed(rule):
+    """Envolventes y estrellas solo en el sentido de `rule`, mantenidas 5 horas."""
+
+    def f(m: HourlyMarket, p: str) -> list[float]:
+        ev, sig = _reversals(m, p), rule(m, p)
+        return cd.hold([e if e != 0 and e == sig[t] else 0.0 for t, e in enumerate(ev)], REVERSAL_HOLD_HOURS)
+
+    return f
+
+
+def daily_trend_rsi_entry(m: HourlyMarket, p: str) -> list[float]:
+    """Tendencia diaria (cierre del día anterior frente a su media de 50 días) + entrada horaria con RSI 14:
+    en tendencia alcista compra con RSI < 30 y sale con RSI > 50; en bajista vende con RSI > 70 y sale con < 50."""
+    c = m.close[p]
+    last_close: dict[str, float] = {}
+    for h, x in zip(m.hours, c):
+        last_close[h[:10]] = x
+    days = sorted(last_close)
+    closes = [last_close[d] for d in days]
+    avg = sma(closes, DAILY_TREND_DAYS)
+    trend_by_day = {}
+    for i, d in enumerate(days):  # para el día d se usa el día anterior (ya cerrado)
+        j = i - 1
+        trend_by_day[d] = 0.0 if j < 0 or avg[j] is None else (1.0 if closes[j] > avg[j] else -1.0)
+    r = rsi(c, 14)
+    pos, out = 0.0, []
+    for t, h in enumerate(m.hours):
+        tr = trend_by_day[h[:10]]
+        x = r[t]
+        if pos > 0 and (x is not None and x > 50 or tr < 0) or pos < 0 and (x is not None and x < 50 or tr > 0):
+            pos = 0.0
+        if pos == 0 and x is not None:
+            if tr > 0 and x < 30:
+                pos = 1.0
+            elif tr < 0 and x > 70:
+                pos = -1.0
+        out.append(pos)
+    return out
+
+
+_rsi, _macd, _ichi = _c(ct.rev_rsi14), _c(ct.trend_macd), _c(ct.trend_ichimoku)
+_stoch, _boll = _c(ct.rev_stochastic), _c(ct.rev_bollinger)
+
+# (nombre, familia, regla). Versión 1: las 4 primeras. Versión 2: las 22 siguientes.
+STRATEGIES: list[tuple[str, str, Callable[[HourlyMarket, str], list[float]]]] = [
+    ("Ruptura del rango asiático (Londres)", "Intradía", london_breakout),
+    ("Reversión tras hora extrema (3σ, 4 h)", "Intradía", extreme_reversal),
+    ("Bollinger 20 h, 2σ (reversión)", "Intradía", bollinger_reversion),
+    ("Cruce de medias 20/100 h", "Intradía", ma_cross),
+    ("RSI 14 (30/70)", "Indicadores", _rsi),
+    ("MACD 12/26/9", "Indicadores", _macd),
+    ("Ichimoku 9/26/52", "Indicadores", _ichi),
+    ("Estocástico 14 (20/80)", "Indicadores", _stoch),
+    ("Velas: envolvente (5 h)", "Velas", candle_reversal(cd.engulfing)),
+    ("Velas: estrella mañana/tarde (5 h)", "Velas", candle_reversal(cd.stars)),
+    ("Velas: martillo / estrella fugaz (5 h)", "Velas", candle_reversal(cd.hammers)),
+    ("Velas: Qstick 8/8", "Velas", candle_state(cd.qstick)),
+    ("Velas: momentum de cuerpos 14", "Velas", candle_state(cd.body_momentum)),
+    ("Carry por pares (referencia)", "Carry", carry_by_pair),
+    ("Carry con entrada por velas", "Carry", carry_candle_entry),
+    ("Carry filtrado por RSI", "Carry", carry_filtered(_rsi)),
+    ("Carry filtrado por MACD", "Carry", carry_filtered(_macd)),
+    ("Carry filtrado por Ichimoku", "Carry", carry_filtered(_ichi)),
+    ("Carry filtrado por Bollinger", "Carry", carry_filtered(_boll)),
+    ("RSI + MACD (confirmación)", "Combinadas", agree(rsi_side, _macd)),
+    ("MACD + Ichimoku", "Combinadas", agree(_macd, _ichi)),
+    ("RSI + Ichimoku (confirmación)", "Combinadas", agree(rsi_side, _ichi)),
+    ("Velas confirmadas por MACD", "Combinadas", candles_confirmed(_macd)),
+    ("Velas confirmadas por Ichimoku", "Combinadas", candles_confirmed(_ichi)),
+    ("Carry + MACD + Ichimoku", "Combinadas", carry_filtered(_macd, _ichi)),
+    ("Tendencia diaria + entrada RSI horaria", "Combinadas", daily_trend_rsi_entry),
 ]
 
 
@@ -247,6 +400,7 @@ def eur_capital_to_usd_per_pair(m: HourlyMarket, capital_eur: float) -> float:
 @dataclass
 class HourlyRow:
     name: str
+    family: str
     scenario: str
     cagr: float | None
     vol: float
@@ -303,14 +457,20 @@ def evaluate_hourly(m: HourlyMarket, daily_trial_sharpes: list[float], capital_e
     from trading_core.backtest import deflated_sharpe, stats
 
     years = max(len(m.hours) / 6200, 1e-9)
-    positions = {name: {p: fn(m, p) for p in m.pairs} for name, fn in STRATEGIES}
+    positions = {name: {p: fn(m, p) for p in m.pairs} for name, _, fn in STRATEGIES}
     rows: list[HourlyRow] = []
-    for scen, per_pair in scenarios(m, capital_eur):
+    # Listón de la suerte: con los Sharpe SIN costes (la calidad de cada regla) para los tres escenarios. Con costes,
+    # las reglas que operan miles de veces llegan a Sharpe −30 e inflan artificialmente la dispersión de las pruebas.
+    trials: list[float] | None = None
+    order = sorted(scenarios(m, capital_eur), key=lambda x: x[1] is not None)  # primero el escenario sin costes
+    for scen, per_pair in order:
         results = {}
-        for name, _ in STRATEGIES:
+        for name, _, _ in STRATEGIES:
             results[name] = simulate_hourly(m, positions[name], per_pair or 1.0, with_costs=per_pair is not None)
         dailies = {n: to_daily(m, r.rets) for n, r in results.items()}
-        trials = list(daily_trial_sharpes) + [_daily_sharpe(d[1]) for d in dailies.values()]
+        if trials is None:
+            trials = list(daily_trial_sharpes) + [_daily_sharpe(d[1]) for d in dailies.values()]
+        family = {n: fam for n, fam, _ in STRATEGIES}
         for name, res in results.items():
             days, d = dailies[name]
             split = days[len(days) // 2]
@@ -324,6 +484,7 @@ def evaluate_hourly(m: HourlyMarket, daily_trial_sharpes: list[float], capital_e
             rows.append(
                 HourlyRow(
                     name,
+                    family[name],
                     scen,
                     a["cagr"],
                     _vol(d),
