@@ -24,13 +24,27 @@ Los valores que ya no cotizan darán error en la descarga: es lo esperable (IB n
 mide qué parte del índice queda cubierta. Si un valor **actual** no tiene precios, busca su símbolo con
 `sp500-data find-symbol "nombre"` y corrígelo con `sp500-data set-symbol --ticker X --ib-symbol "Y"`.
 
+## Estrategia M (momentum 6-1) en paper trading
+
+Cada fin de mes, los 10 valores del índice que más subieron entre hace 6 meses y hace 1 mes, al 10 % cada uno.
+No pasó el Sharpe deflactado del laboratorio: se sigue en paper trading, sin dinero real.
+
+```powershell
+sp500-data prices-update                     # el último día del mes, tras el cierre
+sp500-data momentum-now                      # cartera que toca
+sp500-data momentum-orders --capital 5400 --fractions --holdings cartera.csv   # órdenes (USD; CSV ticker,shares)
+```
+
+De vez en cuando, `sp500-data load-universe` para actualizar la composición del índice (la fuente va unos meses
+por detrás). Las órdenes se introducen a mano en TWS al día siguiente de la decisión.
+
 Ejecuta los comandos desde la carpeta `sp500` (la base es `data/sp500_data.db`, que no se sube a GitHub).
 
 ## Estructura
 
 ```
 sp500/
-  src/sp500_data/   paquete: config, storage (SQLite), universe (composición y cobertura), cli
+  src/sp500_data/   paquete: config, storage (SQLite), universe (composición y cobertura), strategies, cli
   tests/            pruebas sin conexión (IB simulado)
   research/         scripts de investigación (sobre copias de la base)
   data/             base de datos local

@@ -3,6 +3,20 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versiones con
 [versionado semántico](https://semver.org/lang/es/).
 
+## [0.3.0] - 2026-12-08
+
+### Añadido
+- Estrategia M (momentum 6-1) versión 1.0 para paper trading, con las reglas del laboratorio sin cambios: cada fin
+  de mes, los 10 valores del S&P 500 (composición de esa fecha) que más subieron entre hace 126 y hace 21
+  sesiones, al 10 % cada uno; siempre invertida; un valor que sale del índice a mitad de mes se vende.
+  (`strategies/momentum.py`, sin numpy). Comprobado con la base real: elige los mismos valores que
+  `research/laboratorio.py` en los 120 fines de mes de 2016-12 a 2026-11.
+- `momentum-now`: cartera de la última decisión de fin de mes, con la subida de cada valor.
+- `momentum-orders --capital USD [--fractions] [--holdings cartera.csv]`: acciones a comprar y vender (adaptado de
+  `strategy-b-orders` del Ibex). Con `--fractions`, fracciones de acción con 4 decimales (IB las admite en acciones
+  de EE. UU. si la cuenta tiene el permiso); sin él, acciones enteras y aviso de los valores que no caben.
+- Configuración `STRATEGY_M`, `EXCLUDED_TICKERS` (PARA) y `ORDERS_MIN_AMOUNT` (200 USD).
+
 ## [0.2.0] - 2026-12-07
 
 ### Añadido

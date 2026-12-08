@@ -52,3 +52,5 @@
 - 2026-12-07 · sp500 0.2.0: laboratorio de 20 estrategias con la composición histórica, costes de IB para EE. UU.
   y resultado en euros. Ninguna supera de forma convincente a comprar y mantener SPY; la estrategia B del Ibex no
   funciona en el S&P 500.
+- 2026-12-08 · sp500 0.3.0: estrategia M (momentum 6-1) en paper trading, con los comandos `momentum-now` y
+  `momentum-orders`. El Ibex sigue con la estrategia B en paper.

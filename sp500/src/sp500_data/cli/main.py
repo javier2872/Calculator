@@ -10,6 +10,8 @@ Uso (desde la carpeta sp500, con IB Gateway paper abierto para las descargas):
     sp500-data status                                        # cobertura: qué parte del índice tiene precios
     sp500-data find-symbol "berkshire"                       # busca el símbolo en IB
     sp500-data set-symbol --ticker BRK.B --ib-symbol "BRK B" # corrige el símbolo de IB de un valor
+    sp500-data momentum-now                                  # cartera de la estrategia M (momentum 6-1)
+    sp500-data momentum-orders --capital 5400 [--fractions] [--holdings cartera.csv]  # órdenes (USD)
 """
 
 from __future__ import annotations
@@ -17,9 +19,9 @@ from __future__ import annotations
 import argparse
 
 from .. import config, storage
-from . import data
+from . import data, strategies
 
-COMMAND_GROUPS = (data,)
+COMMAND_GROUPS = (data, strategies)
 
 
 def build_parser() -> tuple[argparse.ArgumentParser, dict]:

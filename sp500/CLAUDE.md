@@ -2,7 +2,7 @@
 
 Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUDE.md`.
 
-## Estado actual (2026-12-07, versión 0.2.0)
+## Estado actual (2026-12-08, versión 0.3.0)
 
 - Proyecto creado el 2026-12-07 tras aparcar forex: analizar el S&P 500 como se hizo con el Ibex.
 - **Fase 1 hecha:** estructura del proyecto, composición histórica (`load-universe`), descarga de precios
@@ -20,11 +20,20 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
   fijadas a las 20:40 UTC antes de ejecutar). **Ninguna supera de forma convincente a comprar y mantener SPY**
   (Sharpe 0,76, 13,5 % anual en USD, 14,8 % en EUR, caída máxima −34 %). Ver "Resultados del laboratorio".
 
+- **Estrategia M (momentum 6-1) v1.0 en paper trading desde el 2026-12-08** (decisión de Javier). Reglas en
+  `src/sp500_data/strategies/momentum.py` y `config.STRATEGY_M`, idénticas a las del laboratorio (mismos valores
+  elegidos en los 120 fines de mes). Comandos `momentum-now` y `momentum-orders`. Primera cartera (decisión del
+  2026-11-30): MRNA, CRL, MPC, RVTY, VEEV, VLO, PSX, ZBRA, IQV y MTD.
+
 ### Pendientes (en orden)
 
-1. **Decisión de Javier:** si se quiere seguir el momentum 6-1 en paper trading, tiene que ser como versión nueva
-   y con reglas fijadas antes (no fue la elegida en 2018-2021 y no pasa el Sharpe deflactado).
-2. El mensaje de error de símbolo desconocido de `core` (`ibkr.py`) nombra `ibex-data find-symbol`: hacerlo
+1. **Javier, cada fin de mes:** `prices-update` tras el cierre del último día, `momentum-orders` y órdenes en TWS
+   (paper) al día siguiente. Llevar la cartera en un CSV `ticker,shares` para `--holdings`. De vez en cuando,
+   `load-universe`. Activar el permiso de fracciones en la cuenta paper (con 5.000 € y acciones enteras solo se
+   invierte ~68 %: MTD cuesta ~1.700 USD).
+2. Revisión a los 12 meses (diciembre de 2027) frente a SPY: sobre todo, que la ejecución se parezca al backtest
+   (12 meses no bastan para confirmar nada con estadística; en el backtest hubo caídas de hasta −40 %).
+3. El mensaje de error de símbolo desconocido de `core` (`ibkr.py`) nombra `ibex-data find-symbol`: hacerlo
    genérico.
 
 ## Cómo retomar el trabajo
@@ -41,6 +50,8 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 - 2026-12-07 · Versión 0.2.0: laboratorio de estrategias (fase 3) en `research/laboratorio.py`, sobre copias de
   `sp500_data.db` y `fx_data.db`. Ninguna estrategia supera de forma convincente a SPY; la estrategia B no
   funciona en el S&P 500.
+- 2026-12-08 · Versión 0.3.0: estrategia M (momentum 6-1) para paper trading, comandos `momentum-now` y
+  `momentum-orders` (con fracciones). Tests: sp500 12 (cobertura 90 %).
 
 ## Resultados del laboratorio (2026-12-07, 5.000 €, con costes de IB, 2018-2026)
 
@@ -82,13 +93,18 @@ Registro de hallazgos, decisiones y próximos pasos. Normas comunes en `../CLAUD
 - 2026-12-07 · Datos del laboratorio: se excluye PARA (IB devolvió precios de otro contrato: de 113 millones a
   2 USD) y se anulan tres saltos falsos de un día por splits mal ajustados (CMCSA 2017-02-17 y 2017-02-21, RJF
   2021-09-22). Los demás saltos grandes son reales (APA y OXY en marzo de 2020, PCG en 2019, GL en 2024).
+- 2026-12-08 · Javier elige seguir en paper trading el momentum 6-1 (estrategia M v1.0) en el S&P 500 y la
+  estrategia B en el Ibex. Aviso dejado por escrito: el momentum 6-1 no fue la elegida con las reglas (en
+  2018-2021 lo fue baja volatilidad) y no pasa el Sharpe deflactado (88 %, hace falta 95 %); es una prueba sin
+  dinero real. Fracciones de acción con 4 decimales; capital en USD (5.000 € ≈ 5.400 USD).
 - Metodología (la del Ibex): reglas antes de mirar, 2018-2021 para elegir y 2022-2026 para validar, Sharpe
   deflactado con todas las pruebas, costes reales de IB para acciones de EE. UU., y efecto del EUR/USD aparte.
 
 ## Próximos pasos
 
-1. Javier decide: quedarse con comprar y mantener (SPY o un ETF UCITS equivalente) o probar el momentum 6-1 en
-   paper trading como versión nueva con reglas fijadas antes.
+1. Seguir la estrategia M en paper trading (ver pendientes).
+2. Pruebas de volumen (acumulación y distribución, entradas y salidas del índice, flujos de fin de mes),
+   propuestas el 2026-12-07: aparcadas por decisión de Javier.
 
 ## Pendientes y avisos
 
